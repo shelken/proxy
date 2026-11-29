@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { SING_BOX } from "./lib/sandbox.ts";
+import { runSingBoxCheck } from "./lib/stub-placeholders.ts";
 import {
   asArray,
   assertAllRuleSetsDeclared,
@@ -29,8 +30,8 @@ const resolverServer = (v: unknown): string | undefined =>
 
 describe("template.json structural verification", () => {
   test("passes sing-box check", () => {
-    const proc = Bun.spawnSync([SING_BOX, "check", "-c", TEMPLATE_PATH]);
-    expect(proc.exitCode).toBe(0);
+    const proc = runSingBoxCheck(SING_BOX, TEMPLATE_PATH);
+    expect(proc.exitCode, proc.stderr).toBe(0);
   });
 
   test("contains dual inbounds (tun-in and mixed-in 2080)", () => {

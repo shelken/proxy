@@ -80,21 +80,26 @@ kernel-check-linux variant:
 
 # 校验标准生产底模：校验 template.json 包含的完整规则集引用与入站/DNS结构
 check-singbox:
-    @{{sing_box_cmd}} check -c config/sing-box/template.json
+    #!/usr/bin/env bash
+    set -euo pipefail
+    work="$(mktemp -d "${TMPDIR:-/tmp}/sing-box-check.XXXXXX")"
+    trap 'rm -rf "$work"' EXIT
+    SING_BOX="{{sing_box_cmd}}" scripts/merge-variant-fixture.sh mac "$work/template-mac.json" >/dev/null
+    {{sing_box_cmd}} check -D "$work" -c "$work/template-mac.json"
 
 # 废弃写法检查：内核对废弃字段只报 WARN 不失败，这里把 WARN 升级为失败。
-# 三份产物都是完整配置，直接 check 产物；产物与源码（settings.yaml + shared.yaml + platforms/）的一致性由 just template-check 保证。
-# 路由角色引用不到只有 overlay 才有的 tag（`default_domain_resolver` 会被内核判为 not found），
-# 先装配出终态（merge-variant-fixture.sh）再 check。
+# 三份产物都是完整配置，经 merge-variant-fixture.sh 补齐变体 overlay 与策略组占位出站后 check；
+# 产物与源码（settings.yaml + shared.yaml + platforms/）的一致性由 just template-check 保证。
 check-deprecated:
     #!/usr/bin/env bash
     set -uo pipefail
     # -D 把内核工作目录放到临时目录，Tailscale 状态目录等相对路径不落进仓库
     work="$(mktemp -d "${TMPDIR:-/tmp}/sing-box-deprecated.XXXXXX")"
     trap 'rm -rf "$work"' EXIT
+    SING_BOX="{{sing_box_cmd}}" scripts/merge-variant-fixture.sh mac "$work/template-mac.json" >/dev/null
     SING_BOX="{{sing_box_cmd}}" scripts/merge-variant-fixture.sh ios "$work/template-ios.json" >/dev/null
     SING_BOX="{{sing_box_cmd}}" scripts/merge-variant-fixture.sh router "$work/template-router.json" >/dev/null
-    for target in "-c $PWD/config/sing-box/template.json" "-c $work/template-ios.json" "-c $work/template-router.json"; do
+    for target in "-c $work/template-mac.json" "-c $work/template-ios.json" "-c $work/template-router.json"; do
         out=$({{sing_box_cmd}} check -D "$work" $target 2>&1)
         rc=$?
         # macOS 宿主校验不了底模里的 Linux 专属项，转无网络 Linux 容器用同版本内核对同一份底模校验
