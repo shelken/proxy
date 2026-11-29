@@ -6,7 +6,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { assemble, mergeTo, type Doc, type Role } from "./build-config.ts";
+import { assemble, assertNoImplicitAndRules, mergeTo, type Doc, type Role } from "./build-config.ts";
 import { artifactName, loadShared, loadSettings, singBoxCommand, type Settings } from "./settings.ts";
 import { buildOne } from "./rules-compile.ts";
 import {
@@ -426,5 +426,39 @@ describe("变异验证：真实语义契约必须拒绝坏产物", () => {
     const proxy = doc.outbounds.find((o: any) => o.tag === "proxy");
     expect(selfhost.interrupt_exist_connections).toBe(false);
     expect(proxy.interrupt_exist_connections).toBe(true);
+  });
+
+  test("单条非 logical 规则并列多个目标匹配字段 → assertNoImplicitAndRules 必须拒绝", () => {
+    expect(() =>
+      assertNoImplicitAndRules({
+        route: { rules: [{ domain: ["a.test"], ip_cidr: ["192.0.2.1/32"], outbound: "direct" }] },
+      }),
+    ).toThrow(/domain, ip_cidr/);
+    expect(() =>
+      assertNoImplicitAndRules({
+        dns: { rules: [{ domain: ["a.test"], domain_suffix: ["b.test"], server: "dns-lan" }] },
+      }),
+    ).toThrow(/domain, domain_suffix/);
+    expect(() =>
+      assertNoImplicitAndRules({
+        rules: [{ process_name: ["Tailscale"], ip_cidr: ["192.0.2.1/32"] }],
+      }),
+    ).toThrow(/ip_cidr, process_name/);
+
+    expect(() =>
+      assertNoImplicitAndRules({
+        route: {
+          rules: [
+            { network: "udp", port: [443, 80], rule_set: ["MyProxy"], action: "reject" },
+            {
+              type: "logical",
+              mode: "and",
+              rules: [{ domain_suffix: ["example.com"] }, { ip_cidr: ["192.0.2.0/24"] }],
+              outbound: "direct",
+            },
+          ],
+        },
+      }),
+    ).not.toThrow();
   });
 });

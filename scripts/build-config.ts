@@ -83,6 +83,45 @@ function include(node: any, frags: Rec): any {
   return typeof $include === "string" && $include in frags ? deepMerge(include(frags[$include], frags), own) : node.$include ? { $include, ...own } : own;
 }
 
+const TARGET_MATCH_KEYS = [
+  "domain",
+  "domain_suffix",
+  "domain_keyword",
+  "domain_regex",
+  "ip_cidr",
+  "ip_is_private",
+  "rule_set",
+  "process_name",
+  "process_path",
+  "process_path_regex",
+  "package_name",
+] as const;
+
+function checkRuleListNoImplicitAnd(rules: unknown, section: string): void {
+  if (!Array.isArray(rules)) return;
+  for (let i = 0; i < rules.length; i++) {
+    const rule = rules[i];
+    if (!isObject(rule)) continue;
+    if (rule.type === "logical") {
+      checkRuleListNoImplicitAnd(rule.rules, `${section}[${i}].rules`);
+      continue;
+    }
+    const hits = TARGET_MATCH_KEYS.filter((k) => rule[k] !== undefined);
+    if (hits.length >= 2) {
+      throw new Error(
+        `${section}[${i}] 同对象并列了多个目标匹配字段 [${hits.join(", ")}]（sing-box 中为 AND 而非 OR），请拆成多条规则或显式使用 logical 规则`,
+      );
+    }
+  }
+}
+
+/** 校验 sing-box 配置（route.rules / dns.rules）或规则集（rules）不含隐式多目标 AND 规则。 */
+export function assertNoImplicitAndRules(doc: Doc): void {
+  checkRuleListNoImplicitAnd(doc.route?.rules, "route.rules");
+  checkRuleListNoImplicitAnd(doc.dns?.rules, "dns.rules");
+  checkRuleListNoImplicitAnd(doc.rules, "rules");
+}
+
 /** 平台模板展开 shared.yaml 的共用段，再展开 settings.yaml 生成的 groups、rule-sets、services。 */
 export function assemble(settings: Settings, shared: Shared, platform: Doc) {
   const doc = include(platform, shared);
@@ -90,7 +129,7 @@ export function assemble(settings: Settings, shared: Shared, platform: Doc) {
   const companions = new Set<string>();
   doc.route.rules = resolveRuleSets(doc.route.rules, settings, shared, companions, claimed);
   doc.dns.rules = resolveRuleSets(doc.dns.rules, settings, shared, companions);
-  return include(doc, {
+  const result = include(doc, {
     groups: Object.entries(settings.groups).map(([tag, { options, ...native }]) => {
       const type = native.type ?? "selector";
       return {
@@ -109,6 +148,8 @@ export function assemble(settings: Settings, shared: Shared, platform: Doc) {
       .filter((r) => !claimed.has(r.name))
       .map((r) => ({ rule_set: [r.name], action: "route", outbound: r.to })),
   });
+  assertNoImplicitAndRules(result);
+  return result;
 }
 
 /** 展开后交给官方 sing-box merge 规范化并写出 target。 */

@@ -103,9 +103,14 @@ fn assemble_base(
     let direct_tag = assemble::direct_outbound_tag(&tpl)
         .unwrap_or("direct")
         .to_string();
-    let direct_layer = assemble::generate_node_direct_rule(&nodes, &direct_tag)
-        .map(|rule| json!({"route": {"rules": [rule]}}));
+    let direct_rules = assemble::generate_node_direct_rules(&nodes, &direct_tag);
+    let direct_layer =
+        (!direct_rules.is_empty()).then(|| json!({"route": {"rules": direct_rules}}));
+    if let Some(layer) = direct_layer.as_ref() {
+        assemble::validate_no_implicit_and_rules(layer)?;
+    }
     assemble::finalize(&mut tpl, nodes).map_err(|e| format!("策略组装配失败: {e}"))?;
+    assemble::validate_no_implicit_and_rules(&tpl)?;
     Ok((tpl, direct_layer, source))
 }
 
@@ -634,6 +639,34 @@ mod tests {
         layers.push((kernel::LAYER_BASE, base));
         let merged = kernel::merge_layers(&layers).expect("合并成功");
         serde_json::from_str(&merged).expect("合法 JSON")
+    }
+
+    /// 域名与 IP 节点混用时，00-direct 必须拆成两条独立规则并共同排在最前，
+    /// 避免合并成一个对象后因 sing-box AND 语义导致裸 IP 与域名双双失配。
+    #[test]
+    fn node_direct_rules_split_domain_and_ip_in_merged_config() {
+        let payload = Payload {
+            subs: vec![],
+            nodes: vec![
+                "hy2://pass@node.invalid:8388#dom".into(),
+                "anytls://pass@192.0.2.1:8443#ip".into(),
+            ],
+            overlay: None,
+            template_url: None,
+        };
+        let (base, direct_layer, _) = assemble_base(&payload).expect("装配失败");
+        let direct = direct_layer.expect("应生成反回环层");
+        let merged = merge_layers_for_test(&direct, None, &base);
+        assemble::validate_no_implicit_and_rules(&merged).expect("合并产物不得含隐式 AND");
+
+        let rules = merged["route"]["rules"].as_array().expect("rules 为数组");
+        assert_eq!(rules[0]["outbound"], json!("direct"));
+        assert_eq!(rules[0]["domain"], json!("node.invalid"));
+        assert!(rules[0].get("ip_cidr").is_none());
+
+        assert_eq!(rules[1]["outbound"], json!("direct"));
+        assert_eq!(rules[1]["ip_cidr"], json!("192.0.2.1/32"));
+        assert!(rules[1].get("domain").is_none());
     }
 
     /// 域名节点只生成 domain 规则，避免为解析出的地址创建直连规则。
