@@ -46,6 +46,10 @@ rules:
       - meituan.net
       - cloudflare.182682.xyz
       - linuxdo.org
+      - oracle.com
+      - oraclecloud.com
+      - oracleimg.com
+      - ocir.io
   - domain:
       - 🎈.com
   - port:
