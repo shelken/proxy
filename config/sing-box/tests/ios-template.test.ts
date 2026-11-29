@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
 import { SING_BOX } from "./lib/sandbox.ts";
+import { runSingBoxCheck } from "./lib/stub-placeholders.ts";
 import {
   asArray,
   assertAllRuleSetsDeclared,
@@ -53,8 +54,8 @@ export const assertMagicDns = (dns: Record<string, any>) => {
 // 内核 merge 会省略取默认值的布尔字段（false），断言按默认值对待。
 describe("template-ios.json 结构契约（ADR-0010）", () => {
   test("通过 sing-box check", () => {
-    const proc = Bun.spawnSync([SING_BOX, "check", "-c", resolve(import.meta.dir, "../template-ios.json")]);
-    expect(proc.exitCode).toBe(0);
+    const proc = runSingBoxCheck(SING_BOX, resolve(import.meta.dir, "../template-ios.json"));
+    expect(proc.exitCode, proc.stderr).toBe(0);
   });
 
   test("log 级别为 info", () => {

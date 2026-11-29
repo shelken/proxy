@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { SING_BOX } from "./lib/sandbox.ts";
+import { runSingBoxCheck } from "./lib/stub-placeholders.ts";
 import {
   asArray,
   assertAllRuleSetsDeclared,
@@ -59,8 +60,8 @@ const mergeLayers = (layers: Array<[string, unknown]>) => {
     // auto_redirect 等项只有 Linux 内核认得，macOS 上本地 check 必然失败；
     // 合并结果的内核校验由 CI（ubuntu）与 `just kernel-check-linux router` 覆盖，这里仍校验结构
     if (process.platform === "linux") {
-      const check = Bun.spawnSync([SING_BOX, "check", "-D", d, "-c", out]);
-      expect(check.exitCode).toBe(0);
+      const check = runSingBoxCheck(SING_BOX, out, d);
+      expect(check.exitCode, check.stderr).toBe(0);
     }
     return JSON.parse(readFileSync(out, "utf8"));
   } finally {

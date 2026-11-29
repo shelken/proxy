@@ -10,11 +10,15 @@
 # 夹具排在底模之前，overlay 的规则才会先命中。
 set -euo pipefail
 
-usage="用法: merge-variant-fixture.sh <ios|router> <输出文件>"
+usage="用法: merge-variant-fixture.sh <mac|ios|router> <输出文件>"
 variant="${1:?$usage}"
 out="${2:?$usage}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
-base="$root/config/sing-box/template-$variant.json"
+if [ "$variant" = "mac" ]; then
+  base="$root/config/sing-box/template.json"
+else
+  base="$root/config/sing-box/template-$variant.json"
+fi
 fixture="$root/config/sing-box/tests/fixtures/$variant-overlay.json"
 [ -f "$base" ] || {
   echo "缺少底模: $base" >&2
@@ -23,12 +27,13 @@ fixture="$root/config/sing-box/tests/fixtures/$variant-overlay.json"
 
 if [ ! -f "$fixture" ]; then
   cp "$base" "$out"
-  exit 0
+else
+  d="$(mktemp -d "${TMPDIR:-/tmp}/sing-box-$variant-final.XXXXXX")"
+  trap 'rm -rf "$d"' EXIT
+  cp "$fixture" "$d/00-overlay.json"
+  cp "$base" "$d/01-base.json"
+  # SING_BOX 可能是多词命令（默认 mise exec -- sing-box），按词展开
+  ${SING_BOX:-mise exec -- sing-box} merge "$out" -c "$d/00-overlay.json" -c "$d/01-base.json"
 fi
 
-d="$(mktemp -d "${TMPDIR:-/tmp}/sing-box-$variant-final.XXXXXX")"
-trap 'rm -rf "$d"' EXIT
-cp "$fixture" "$d/00-overlay.json"
-cp "$base" "$d/01-base.json"
-# SING_BOX 可能是多词命令（默认 mise exec -- sing-box），按词展开
-${SING_BOX:-mise exec -- sing-box} merge "$out" -c "$d/00-overlay.json" -c "$d/01-base.json"
+bun "$root/config/sing-box/tests/lib/stub-placeholders.ts" "$out" "$out"
