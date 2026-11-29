@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.7](https://github.com/shelken/proxy/compare/v0.8.6...v0.8.7) - 2026-11-29
+
+### Fixed
+
+- *(sbtools)* 拆分 00-direct 反回环规则避免隐式 AND、补规则 lint 与 macOS Tailscale 进程直连 ([#191](https://github.com/shelken/proxy/pull/191))
+
 ## [0.8.6](https://github.com/shelken/proxy/compare/v0.8.5...v0.8.6) - 2026-11-24
 
 ### Fixed
