@@ -58,6 +58,9 @@ rules:
   - process_name:
       - tailscale
       - tailscaled
+      - Tailscale
+      - IPNExtension
+      - io.tailscale.ipn.macsys.network-extension
       - zerotier-one
       - parsecd
   - ip_cidr:

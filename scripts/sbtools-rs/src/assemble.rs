@@ -82,9 +82,65 @@ fn is_detoured_node(node: &Value) -> bool {
         .is_some_and(|d| !d.is_empty())
 }
 
-/// 节点全集 + 底模直连出站标签 → 反回环直连规则：域名保持原样，IP 字面量生成对应 CIDR。
+/// sing-box 单条非 logical 规则里彼此为独立目标匹配器的字段：
+/// 同一对象出现两个及以上即形成隐式 AND（如 `domain` + `ip_cidr`），通常属于误用。
+const TARGET_MATCH_KEYS: &[&str] = &[
+    "domain",
+    "domain_suffix",
+    "domain_keyword",
+    "domain_regex",
+    "ip_cidr",
+    "ip_is_private",
+    "rule_set",
+    "process_name",
+    "process_path",
+    "process_path_regex",
+    "package_name",
+];
+
+fn validate_rule_list(rules: &[Value], section: &str) -> Result<(), String> {
+    for (idx, rule) in rules.iter().enumerate() {
+        let Some(obj) = rule.as_object() else {
+            continue;
+        };
+        if obj.get("type").and_then(Value::as_str) == Some("logical") {
+            if let Some(children) = obj.get("rules").and_then(Value::as_array) {
+                validate_rule_list(children, &format!("{section}[{idx}].rules"))?;
+            }
+            continue;
+        }
+        let hits: Vec<&str> = TARGET_MATCH_KEYS
+            .iter()
+            .copied()
+            .filter(|k| obj.contains_key(*k))
+            .collect();
+        if hits.len() >= 2 {
+            return Err(format!(
+                "{section}[{idx}] 同对象并列了多个目标匹配字段 {hits:?}（sing-box 中为 AND 而非 OR），请拆成多条规则或显式使用 logical 规则"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// 校验配置内 `route.rules` / `dns.rules` 不含隐式多目标 AND 规则。
+pub fn validate_no_implicit_and_rules(config: &Value) -> Result<(), String> {
+    for (top, label) in [("route", "route.rules"), ("dns", "dns.rules")] {
+        if let Some(rules) = config
+            .get(top)
+            .and_then(|s| s.get("rules"))
+            .and_then(Value::as_array)
+        {
+            validate_rule_list(rules, label)?;
+        }
+    }
+    Ok(())
+}
+
+/// 节点全集 + 底模直连出站标签 → 反回环直连规则列表：
+/// `domain` 与 `ip_cidr` 必须拆成独立规则，避免同对象触发 sing-box 的 AND 语义。
 /// 带 detour 的二跳节点通过上游代理拨号，跳过直连规则，避免把中继服务器强制直连。
-pub fn generate_node_direct_rule(nodes: &[Value], outbound_tag: &str) -> Option<Value> {
+pub fn generate_node_direct_rules(nodes: &[Value], outbound_tag: &str) -> Vec<Value> {
     let mut domains: Vec<String> = Vec::new();
     let mut cidrs: Vec<String> = Vec::new();
     for node in nodes {
@@ -115,18 +171,20 @@ pub fn generate_node_direct_rule(nodes: &[Value], outbound_tag: &str) -> Option<
             domains.push(server.to_string());
         }
     }
-    if domains.is_empty() && cidrs.is_empty() {
-        return None;
-    }
-    let mut rule = serde_json::Map::new();
+    let mut rules = Vec::new();
     if !domains.is_empty() {
-        rule.insert("domain".into(), json!(domains));
+        rules.push(json!({
+            "domain": domains,
+            "outbound": outbound_tag,
+        }));
     }
     if !cidrs.is_empty() {
-        rule.insert("ip_cidr".into(), json!(cidrs));
+        rules.push(json!({
+            "ip_cidr": cidrs,
+            "outbound": outbound_tag,
+        }));
     }
-    rule.insert("outbound".into(), json!(outbound_tag));
-    Some(Value::Object(rule))
+    rules
 }
 
 fn is_policy_group(ob: &Value) -> bool {
@@ -750,22 +808,60 @@ mod tests {
         };
 
         let nodes = collect_nodes(&input.sources, &input).expect("节点解析");
-        let rule = generate_node_direct_rule(&nodes, "direct").expect("应生成反回环规则");
-        assert_eq!(rule["outbound"], "direct");
-        let custom = generate_node_direct_rule(&nodes, "direct-wan").expect("应生成自定义出站规则");
-        assert_eq!(custom["outbound"], "direct-wan");
-        let cidrs = rule["ip_cidr"].as_array().expect("应含 ip_cidr");
+        let rules = generate_node_direct_rules(&nodes, "direct");
+        assert_eq!(rules.len(), 2, "域名与 IP 必须拆成两条独立规则: {rules:?}");
+        validate_no_implicit_and_rules(&json!({"route": {"rules": rules}}))
+            .expect("拆分后不得含隐式 AND");
+
+        let domain_rule = &rules[0];
+        let ip_rule = &rules[1];
+        assert_eq!(domain_rule["outbound"], "direct");
+        assert_eq!(domain_rule["domain"], json!(["node.invalid"]));
+        assert!(domain_rule.get("ip_cidr").is_none());
+
+        assert_eq!(ip_rule["outbound"], "direct");
+        assert!(ip_rule.get("domain").is_none());
+        let cidrs = ip_rule["ip_cidr"].as_array().expect("应含 ip_cidr");
         for expected in ["192.0.2.1/32", "2001:db8::1/128"] {
             assert!(
                 cidrs.iter().any(|c| c == expected),
                 "ip_cidr 应含 {expected}，实际: {cidrs:?}"
             );
         }
-        assert_eq!(
-            rule["domain"],
-            json!(["node.invalid"]),
-            "域名 server 进 domain"
+
+        let custom = generate_node_direct_rules(&nodes, "direct-wan");
+        assert!(custom.iter().all(|r| r["outbound"] == "direct-wan"));
+    }
+
+    #[test]
+    fn validate_rejects_implicit_and_rules() {
+        let bad = json!({
+            "route": {
+                "rules": [
+                    {"domain": ["node.invalid"], "ip_cidr": ["192.0.2.1/32"], "outbound": "direct"}
+                ]
+            }
+        });
+        let err = validate_no_implicit_and_rules(&bad).expect_err("应拦截 domain + ip_cidr");
+        assert!(
+            err.contains("domain") && err.contains("ip_cidr"),
+            "实际: {err}"
         );
+
+        let ok = json!({
+            "route": {
+                "rules": [
+                    {"network": "udp", "port": [443], "rule_set": ["MyProxy"], "action": "reject"},
+                    {
+                        "type": "logical",
+                        "mode": "and",
+                        "rules": [{"domain_suffix": ["example.com"]}, {"ip_cidr": ["192.0.2.0/24"]}],
+                        "outbound": "direct"
+                    }
+                ]
+            }
+        });
+        validate_no_implicit_and_rules(&ok).expect("限定字段组合与显式 logical 应放行");
     }
 
     /// 路由规则直指的组（如 MySelfhost→selfhost）在订阅无匹配节点时会被整组跳过，
@@ -822,7 +918,9 @@ mod tests {
             fetch_subscription: Some(Box::new(|_| Ok(String::new()))),
         };
         let nodes = collect_nodes(&input.sources, &input).expect("节点解析");
-        let rule = generate_node_direct_rule(&nodes, "direct").expect("应生成反回环规则");
+        let rules = generate_node_direct_rules(&nodes, "direct");
+        assert_eq!(rules.len(), 1);
+        let rule = &rules[0];
         let cidrs = rule["ip_cidr"].as_array().expect("应含 ip_cidr");
         assert_eq!(
             cidrs.len(),
@@ -1217,8 +1315,9 @@ mod tests {
         };
         let nodes = collect_nodes(&input.sources, &input).expect("节点解析");
 
-        let direct_rule =
-            generate_node_direct_rule(&nodes, "direct").expect("一跳节点应生成反回环规则");
+        let direct_rules = generate_node_direct_rules(&nodes, "direct");
+        assert_eq!(direct_rules.len(), 1, "仅一跳 IP 节点应生成一条反回环规则");
+        let direct_rule = &direct_rules[0];
         assert!(
             direct_rule.get("domain").is_none(),
             "带 detour 的节点域名不得进 00-direct，实际: {direct_rule}"

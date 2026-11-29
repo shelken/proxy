@@ -5,7 +5,8 @@
 // 用法：bun test scripts/rules-compile.test.ts
 
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { assertNoImplicitAndRules } from "./build-config.ts";
 import {
   emitClash,
   emitPlain,
@@ -326,5 +327,15 @@ describe("真实 custom 文件端到端", () => {
     const ast = parseYamlAst(readFileSync("config/rules/custom/Lan.yaml", "utf-8"));
     expect(ast.ip_cidr).toContain("192.168.0.0/16,no-resolve");
     expect(ast.domain_suffix).toContain("home.arpa");
+  });
+
+  test("所有 custom/*.yaml 编译出的 sing-box 规则集均不含隐式多目标 AND", () => {
+    const files = readdirSync("config/rules/custom").filter((f) => f.endsWith(".yaml"));
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      const ast = parseYamlAst(readFileSync(`config/rules/custom/${file}`, "utf-8"));
+      assertNoImplicitAndRules(JSON.parse(emitSingbox(ast)));
+      assertNoImplicitAndRules(JSON.parse(emitSingboxDns(ast)));
+    }
   });
 });
