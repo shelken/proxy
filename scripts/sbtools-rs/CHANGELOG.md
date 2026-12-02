@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.8](https://github.com/shelken/proxy/compare/v0.8.7...v0.8.8) - 2026-12-02
+
+### Added
+
+- *(sbtools)* support full official protocol URI parameters and TLS public-key pinning ([#194](https://github.com/shelken/proxy/pull/194))
+
 ## [0.8.7](https://github.com/shelken/proxy/compare/v0.8.6...v0.8.7) - 2026-11-29
 
 ### Fixed
