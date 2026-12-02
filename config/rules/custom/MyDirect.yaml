@@ -49,6 +49,7 @@ rules:
       - oracle.com
       - oraclecloud.com
       - oracleimg.com
+      - customer-oci.com
       - ocir.io
   - domain:
       - 🎈.com
