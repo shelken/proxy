@@ -133,8 +133,8 @@ fn decode_sha256_to_base64(token: &str) -> Result<String, String> {
     let trimmed = token.trim();
     let hex_candidate: String = trimmed.chars().filter(|c| *c != ':').collect();
     if hex_candidate.len() == 64 && hex_candidate.bytes().all(|b| b.is_ascii_hexdigit()) {
-        let bytes =
-            hex::decode(&hex_candidate).map_err(|e| format!("pinSHA256 hex 解码失败：{e}"))?;
+        let bytes = hex::decode(&hex_candidate)
+            .map_err(|e| format!("pin-pubkey-sha256 hex 解码失败：{e}"))?;
         return Ok(base64::engine::general_purpose::STANDARD.encode(bytes));
     }
     let normalized = trimmed.replace('-', "+").replace('_', "/");
@@ -145,11 +145,11 @@ fn decode_sha256_to_base64(token: &str) -> Result<String, String> {
                 .decode(normalized.trim_end_matches('=').as_bytes())
         })
         .map_err(|_| {
-            format!("非法 pinSHA256 值（需为 32 字节 SHA-256 的 hex 或 base64）：{trimmed}")
+            format!("非法 pin-pubkey-sha256 值（需为 32 字节 SHA-256 的 hex 或 base64）：{trimmed}")
         })?;
     if bytes.len() != 32 {
         return Err(format!(
-            "非法 pinSHA256 长度（期望 32 字节，实际 {} 字节）：{trimmed}",
+            "非法 pin-pubkey-sha256 长度（期望 32 字节，实际 {} 字节）：{trimmed}",
             bytes.len()
         ));
     }
@@ -166,9 +166,25 @@ fn parse_sha256_pins(raw: &str) -> Result<Vec<String>, String> {
         pins.push(decode_sha256_to_base64(trimmed)?);
     }
     if pins.is_empty() {
-        return Err("pinSHA256 参数不能为空".into());
+        return Err("pin-pubkey-sha256 参数不能为空".into());
     }
     Ok(pins)
+}
+
+fn apply_tls_pubkey_pin(u: &url::Url, tls: &mut Map<String, Value>) -> Result<(), String> {
+    if query_get(u, "pinSHA256").is_some() {
+        return Err(
+            "不支持 pinSHA256（官方语义为整证书 DER 指纹，sing-box 1.14 仅支持公钥 SPKI 钉扎）；请改用 pin-pubkey-sha256"
+                .into(),
+        );
+    }
+    if let Some(pin) = query_get(u, "pin-pubkey-sha256") {
+        tls.insert(
+            "certificate_public_key_sha256".into(),
+            json!(parse_sha256_pins(&pin)?),
+        );
+    }
+    Ok(())
 }
 
 fn parse_port_value(raw: &str) -> Result<u16, String> {
@@ -275,7 +291,7 @@ pub fn parse_hysteria2(
             "sni",
             "insecure",
             "alpn",
-            "pinSHA256",
+            "pin-pubkey-sha256",
             "obfs",
             "obfs-password",
             "mport",
@@ -331,12 +347,7 @@ pub fn parse_hysteria2(
             tls.insert("alpn".into(), json!(list));
         }
     }
-    if let Some(pin) = query_get(&u, "pinSHA256") {
-        tls.insert(
-            "certificate_public_key_sha256".into(),
-            json!(parse_sha256_pins(&pin)?),
-        );
-    }
+    apply_tls_pubkey_pin(&u, &mut tls)?;
 
     let mut outbound = Map::new();
     outbound.insert("type".into(), json!("hysteria2"));
@@ -386,7 +397,7 @@ pub fn parse_anytls(
             "insecure",
             "alpn",
             "fp",
-            "pinSHA256",
+            "pin-pubkey-sha256",
             "idle-session-check-interval",
             "idle-session-timeout",
             "min-idle-session",
@@ -425,12 +436,7 @@ pub fn parse_anytls(
     if let Some(fp) = query_get(&u, "fp").filter(|s| !s.is_empty()) {
         tls.insert("utls".into(), json!({"enabled": true, "fingerprint": fp}));
     }
-    if let Some(pin) = query_get(&u, "pinSHA256") {
-        tls.insert(
-            "certificate_public_key_sha256".into(),
-            json!(parse_sha256_pins(&pin)?),
-        );
-    }
+    apply_tls_pubkey_pin(&u, &mut tls)?;
 
     let mut outbound = Map::new();
     outbound.insert("type".into(), json!("anytls"));
@@ -706,7 +712,7 @@ mod tests {
                 .unwrap(),
         );
         let uri = format!(
-            "hysteria2://alice:s3cr3t@example.com:123,5000-6000/?sni=real.example.com&insecure=0&alpn=h3,h3-29&pinSHA256={pin_hex}&obfs=salamander&obfs-password=obfs1&hop-interval=45s&up=100mbps&down=200&network=udp#oc-jp"
+            "hysteria2://alice:s3cr3t@example.com:123,5000-6000/?sni=real.example.com&insecure=0&alpn=h3,h3-29&pin-pubkey-sha256={pin_hex}&obfs=salamander&obfs-password=obfs1&hop-interval=45s&up=100mbps&down=200&network=udp#oc-jp"
         );
         let mut unsupported = BTreeMap::new();
         let node = parse_node_uri(&uri, &mut unsupported).expect("hy2 完整参数解析失败");
@@ -733,7 +739,7 @@ mod tests {
     fn hy2_mport_query_and_base64_pin_and_rejects_bad_pin() {
         let pin_b64 = base64::engine::general_purpose::STANDARD.encode([0xABu8; 32]);
         let uri = format!(
-            "hy2://pass@[2001:db8::1]:10357?mport=20000-20010,30000&pinSHA256={pin_b64}#hop"
+            "hy2://pass@[2001:db8::1]:10357?mport=20000-20010,30000&pin-pubkey-sha256={pin_b64}#hop"
         );
         let node = parse_node_uri(&uri, &mut BTreeMap::new()).expect("mport+base64 解析失败");
         assert_eq!(node["server"], json!("2001:db8::1"));
@@ -745,11 +751,11 @@ mod tests {
         );
 
         let bad_pin = parse_node_uri(
-            "hy2://pass@192.0.2.1:443?pinSHA256=deadbeef",
+            "hy2://pass@192.0.2.1:443?pin-pubkey-sha256=deadbeef",
             &mut BTreeMap::new(),
         )
-        .expect_err("短 pinSHA256 必须报错");
-        assert!(bad_pin.contains("pinSHA256"), "实际: {bad_pin}");
+        .expect_err("短 pin-pubkey-sha256 必须报错");
+        assert!(bad_pin.contains("pin-pubkey-sha256"), "实际: {bad_pin}");
 
         let bad_range = parse_node_uri("hy2://pass@192.0.2.1:6000-5000", &mut BTreeMap::new())
             .expect_err("倒序端口段必须报错");
@@ -776,7 +782,7 @@ mod tests {
     fn anytls_parses_min_idle_session_as_integer_and_pin_and_fallback_delay() {
         let pin_b64 = base64::engine::general_purpose::STANDARD.encode([0xCDu8; 32]);
         let uri = format!(
-            "anytls://p@example.com:5444?sni=example.com&pinSHA256={pin_b64}&min-idle-session=2&idle-session-check-interval=30s&idle-session-timeout=30s&fallback-delay=300ms#a"
+            "anytls://p@example.com:5444?sni=example.com&pin-pubkey-sha256={pin_b64}&min-idle-session=2&idle-session-check-interval=30s&idle-session-timeout=30s&fallback-delay=300ms#a"
         );
         let mut unsupported = BTreeMap::new();
         let node = parse_node_uri(&uri, &mut unsupported).expect("anytls 完整参数解析失败");
@@ -933,18 +939,42 @@ mod tests {
     }
 
     #[test]
+    fn rejects_official_pin_sha256_to_prevent_spki_mismatch() {
+        let cert_hash = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+        let hy2_err = parse_node_uri(
+            &format!("hy2://pass@example.com:443?insecure=1&pinSHA256={cert_hash}#hy2"),
+            &mut BTreeMap::new(),
+        )
+        .expect_err("hy2 传入官方 pinSHA256 必须报错");
+        assert!(hy2_err.contains("pinSHA256"), "实际: {hy2_err}");
+        assert!(hy2_err.contains("pin-pubkey-sha256"), "实际: {hy2_err}");
+
+        let pin_b64 = base64::engine::general_purpose::STANDARD.encode([0x42u8; 32]);
+        let anytls_err = parse_node_uri(
+            &format!("anytls://pass@example.com:443?pinSHA256={pin_b64}#anytls"),
+            &mut BTreeMap::new(),
+        )
+        .expect_err("anytls 传入 pinSHA256 必须报错");
+        assert!(anytls_err.contains("pinSHA256"), "实际: {anytls_err}");
+        assert!(
+            anytls_err.contains("pin-pubkey-sha256"),
+            "实际: {anytls_err}"
+        );
+    }
+
+    #[test]
     fn parsed_outbounds_pass_sing_box_check() {
         let pin_b64 = base64::engine::general_purpose::STANDARD.encode([0x42u8; 32]);
         let hy2 = parse_node_uri(
             &format!(
-                "hysteria2://user:pass@example.com:10357,20000-20010/?sni=example.com&alpn=h3&pinSHA256={pin_b64}&obfs=salamander&obfs-password=obfs&hop-interval=30s&up=100&down=100#hy2"
+                "hysteria2://user:pass@example.com:10357,20000-20010/?sni=example.com&alpn=h3&pin-pubkey-sha256={pin_b64}&obfs=salamander&obfs-password=obfs&hop-interval=30s&up=100&down=100#hy2"
             ),
             &mut BTreeMap::new(),
         )
         .expect("hy2 解析失败");
         let anytls = parse_node_uri(
             &format!(
-                "anytls://pass@example.com:5444?sni=example.com&pinSHA256={pin_b64}&min-idle-session=2&idle-session-check-interval=30s&idle-session-timeout=30s&fallback-delay=300ms#anytls"
+                "anytls://pass@example.com:5444?sni=example.com&pin-pubkey-sha256={pin_b64}&min-idle-session=2&idle-session-check-interval=30s&idle-session-timeout=30s&fallback-delay=300ms#anytls"
             ),
             &mut BTreeMap::new(),
         )
