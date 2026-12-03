@@ -210,7 +210,7 @@ mise exec -- sing-box check -c "$d/result.json"   # 1.14.3 起在此 FATAL
 | 字段 | 必填 | 说明 |
 | :--- | :--- | :--- |
 | `subs` | 二选一 | 机场订阅 URL 列表，逐项须 `http(s)://` |
-| `nodes` | 二选一 | 私有节点 URI 列表，支持 `ss`（含 `plugin`/`network`/`detour`/`fallback-delay`）、`hysteria2`/`hy2`（含 `user:pass`、多端口/`mport`、`hop-interval`、`up`/`down`、`obfs`/`obfs-password`、`sni`/`insecure`/`alpn`/`pin-pubkey-sha256`、`network`/`detour`/`fallback-delay`）、`anytls`（含 `sni`/`insecure`/`alpn`/`fp`/`pin-pubkey-sha256`、`idle-session-*`/`min-idle-session`、`detour`/`fallback-delay`）、`socks`/`socks5`（带 `?detour=...` 时视为二跳节点，不写进直连反回环规则且仅由精确 tag 绑定；`pin-pubkey-sha256` 接收服务端证书公钥 SPKI 的 SHA-256 hex 或 base64，统一规范为 base64 写入 `tls.certificate_public_key_sha256`；官方 `pinSHA256` 为整证书 DER 指纹，在 `sing-box 1.14` 下会被直接报错拒绝） |
+| `nodes` | 二选一 | 私有节点 URI 列表，支持 `ss`（含 `plugin`/`network`/`detour`/`fallback-delay`）、`hysteria2`/`hy2`（含 `user:pass`、多端口/`mport`、`hop-interval`、`up`/`down`、`obfs`/`obfs-password`、`sni`/`insecure`/`alpn`/`pin-pubkey-sha256`、`network`/`detour`/`fallback-delay`）、`anytls`（含 `sni`/`insecure`/`alpn`/`fp`/`pin-pubkey-sha256`、`idle-session-*`/`min-idle-session`、`detour`/`fallback-delay`）、`socks`/`socks5`（带 `?detour=...` 时视为二跳节点，不写进直连反回环规则且仅由精确 tag 绑定；`pin-pubkey-sha256` 应在 URI 中填写 64 位纯 hex（避免标准 base64 的 `+` 在 URL query 中被解码为空格），由 `sbtools` 内部转为 base64 写入 `tls.certificate_public_key_sha256`；官方 `pinSHA256` 为整证书 DER 指纹，在 `sing-box 1.14` 下会被直接报错拒绝；`fallback-delay` 仅对 TCP 协议（`anytls`/`ss`/`socks`）有效，Hysteria2（UDP/QUIC）因本地 UDP `connect()` 瞬间成功不会做双栈竞速，需拆分为单栈节点） |
 | `overlay` | 否 | 原生 sing-box JSON 文本，须为 Object |
 | `template_url` | 否 | 远程底模 URL，仅 `https`，配置后替代内嵌底模 |
 
