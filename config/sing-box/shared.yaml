@@ -76,9 +76,6 @@ route-intake:
 route-policy:
   - { ip_is_private: true, action: route, outbound: direct }
   - { rule_set: [reject], action: reject }
-  - { network: udp, port: [443, 80], rule_set: [MyProxy], action: reject, no_drop: true }
-  - { network: udp, port: [443, 80], rule_set: [ChinaMax, cftunnel, geoip-cn], action: route, outbound: direct-cn }
-  - { network: udp, port: [443, 80], rule_set: [Lan], action: route, outbound: direct }
   - { network: udp, port: [443, 80], action: reject, no_drop: true }
   - { clash_mode: direct, action: route, outbound: direct }
   - { clash_mode: global, action: route, outbound: proxy }

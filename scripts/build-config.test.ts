@@ -12,7 +12,7 @@ import { buildOne } from "./rules-compile.ts";
 import {
   assertAllRuleSetsDeclared,
   assertMyDirectAndProxyBeforeServices,
-  assertMyProxyQuicBeforeExempt,
+  assertQuicBlocked,
   assertRejectBeforeClashMode,
 } from "../config/sing-box/tests/lib/contracts.ts";
 
@@ -100,7 +100,7 @@ describe("默认设置：生成结构", () => {
     const cfg = await merged(defaults);
     assertRejectBeforeClashMode(cfg.route.rules);
     assertMyDirectAndProxyBeforeServices(cfg.route.rules, cfg.outbounds);
-    assertMyProxyQuicBeforeExempt(cfg.route.rules);
+    assertQuicBlocked(cfg.route.rules);
     assertAllRuleSetsDeclared(cfg.route);
   });
 });
@@ -173,7 +173,7 @@ describe("骨架与 settings 的关系", () => {
   });
 
   test("平台文件引用的规则被删除或改名：构建失败并点名", () => {
-    for (const name of ["Lan", "MyProxy", "ChinaMax", "MyReject", "OculusTelemetry", "cftunnel", "geoip-cn"]) {
+    for (const name of ["Lan", "MyReject", "OculusTelemetry"]) {
       expect(() => policy(mutate((d) => { d.rules = d.rules.filter((r: any) => r.name !== name); }))).toThrow(
         new RegExp(`rule_set 里的 ${name}(-dns)? 既不是`),
       );
@@ -217,9 +217,10 @@ describe("骨架与 settings 的关系", () => {
     expect(resolve.rule_set).toContain(settings.rules.find((r) => r.to === "paypal")!.name);
   });
 
-  test("模板把规则直接送往 direct 时，规则自己的去向必须是 direct", () => {
-    expect(() => assemble(mutate((d) => { byName(d, "Lan").to = "proxy"; }), shared, platforms.mac)).toThrow(
-      /规则 Lan 的去向是 proxy，但模板把它直接送往 direct/,
+  test("模板把规则直接送往某出站时，规则自己的去向必须在链上", () => {
+    const probe = { rule_set: ["Lan"], action: "route", outbound: "proxy" };
+    expect(() => withShared({ "route-policy": [...policyRules(), probe] })).toThrow(
+      /规则 Lan 的去向是 direct，但模板把它直接送往 proxy/,
     );
   });
 
@@ -232,7 +233,7 @@ describe("骨架与 settings 的关系", () => {
       const cfg = await merged(defaults, role);
       assertRejectBeforeClashMode(cfg.route.rules);
       assertMyDirectAndProxyBeforeServices(cfg.route.rules, cfg.outbounds);
-      assertMyProxyQuicBeforeExempt(cfg.route.rules);
+      assertQuicBlocked(cfg.route.rules);
     }
   });
 });
@@ -345,7 +346,7 @@ describe("改真实 settings → 重建三端 → 完整门禁", () => {
       assertAllRuleSetsDeclared(cfg.route);
       assertRejectBeforeClashMode(cfg.route.rules);
       assertMyDirectAndProxyBeforeServices(cfg.route.rules, cfg.outbounds);
-      assertMyProxyQuicBeforeExempt(cfg.route.rules);
+      assertQuicBlocked(cfg.route.rules);
       expect(cfg.route.rule_set.map((r: any) => r.tag)).toContain("A B");
       expect(cfg.route.rule_set.find((r: any) => r.tag === "A B").url.endsWith("/A_B.srs")).toBe(true);
     }

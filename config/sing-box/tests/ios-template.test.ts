@@ -7,7 +7,7 @@ import {
   assertAllRuleSetsDeclared,
   assertCatchAllAfterServices,
   assertMyDirectAndProxyBeforeServices,
-  assertMyProxyQuicBeforeExempt,
+  assertQuicBlocked,
   assertRejectBeforeClashMode,
 } from "./lib/contracts.ts";
 
@@ -144,8 +144,8 @@ describe("共享顺序契约（iOS 侧）", () => {
     assertCatchAllAfterServices(rules, ios.outbounds);
   });
 
-  test("MyProxy 的 QUIC 拒绝先于国内豁免", () => {
-    assertMyProxyQuicBeforeExempt(rules);
+  test("QUIC 443/80 一律拒绝", () => {
+    assertQuicBlocked(rules);
   });
 });
 
@@ -197,17 +197,10 @@ describe("变异验证：断言能拦住坏情况", () => {
     expect(() => assertMyDirectAndProxyBeforeServices(r, ios.outbounds)).toThrow();
   });
 
-  test("MyProxy 的 QUIC 拒绝移到国内豁免之后 → assertMyProxyQuicBeforeExempt 必须失败", () => {
+  test("给 QUIC 加回直连豁免 → assertQuicBlocked 必须失败", () => {
     const bad = clone(ios);
-    const r = bad.route.rules;
-    const idx = r.findIndex(
-      (x: any) => x.action === "reject" && asArray(x.rule_set).includes("MyProxy"),
-    );
-    if (idx < 0) return; // 当前设置无此规则
-    const [moved] = r.splice(idx, 1);
-    const exemptIdx = r.findIndex((x: any) => x.network === "udp" && x.outbound === "direct");
-    r.splice(exemptIdx + 1, 0, moved);
-    expect(() => assertMyProxyQuicBeforeExempt(r)).toThrow();
+    bad.route.rules.push({ network: "udp", port: [443, 80], outbound: "direct" });
+    expect(() => assertQuicBlocked(bad.route.rules)).toThrow();
   });
 
   test("路由 preferred_by 改成不存在的 tag → assertPreferredByTsEp 必须失败（防 postmortem-014 恒真坑）", () => {

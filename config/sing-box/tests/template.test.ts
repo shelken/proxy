@@ -8,7 +8,7 @@ import {
   assertAllRuleSetsDeclared,
   assertCatchAllAfterServices,
   assertMyDirectAndProxyBeforeServices,
-  assertMyProxyQuicBeforeExempt,
+  assertQuicBlocked,
   assertRejectBeforeClashMode,
 } from "./lib/contracts.ts";
 
@@ -67,35 +67,22 @@ describe("template.json structural verification", () => {
   });
 
 
-  test("QUIC 守卫排在拦截之后，国内直连的 HTTP/3 才放行", () => {
+  test("QUIC 443/80 一律拒绝，不设国内直连豁免", () => {
     const rules = template.route?.rules ?? [];
-    const quicRules = rules.filter(
-      (r) => r.network === "udp" && asArray(r.port).includes(443),
-    );
-    // 成套：先给国内直连放行（公网清单走 direct-cn，内网走 direct），再兜底 reject。
-    // 单留 reject 会让国内 CDN 的 HTTP/3 无差别降级；只放行不 reject 则代理侧 QUIC 打进承载差的机场 UDP。
-    const exempt = quicRules.find((r) => r.outbound === "direct");
-    const reject = quicRules.find(
-      (r) => r.action === "reject" && r.rule_set === undefined,
-    );
-    expect(exempt).toBeDefined();
-    expect(reject).toBeDefined();
-    expect(rules.indexOf(exempt)).toBeLessThan(rules.indexOf(reject));
+    assertQuicBlocked(rules);
 
-    assertMyProxyQuicBeforeExempt(rules);
-
-    // 豁免必须排在广告/黑名单拦截之后：国内 CDN 承载大量统计域名（hm.baidu.com
-    // 同属 ChinaMax 与 Advertising，loggw-ex.alipay.com 同属 ChinaMax 与 MyReject），
-    // 豁免若抢先，这些域名走 HTTP/3 时会被放行为 direct，与拦截被截胡是同一类病。
-    const adReject = rules.find(
-      (r) => r.action === "reject" && asArray(r.rule_set).includes("Advertising"),
+    // 守卫必须排在 clash_mode 之前：direct/global 两模式下 QUIC 都降级 TCP（ADR-0008 决策 6）。
+    const guard = rules.find(
+      (r) =>
+        r.network === "udp" &&
+        asArray(r.port).includes(443) &&
+        r.action === "reject" &&
+        r.rule_set === undefined,
     );
-    expect(adReject).toBeDefined();
-    expect(rules.indexOf(adReject)).toBeLessThan(rules.indexOf(exempt));
-
-    // no_drop：默认 method 在 30s 内触发超过 50 次会退化为静默丢包（不回 ICMP），
-    // 客户端只能等 QUIC 超时，正是"国内网站首屏卡顿"的来源。置 true 恒回 ICMP。
-    expect(reject?.no_drop).toBe(true);
+    const directMode = rules.find((r) => r.clash_mode === "direct");
+    expect(guard).toBeDefined();
+    expect(directMode).toBeDefined();
+    expect(rules.indexOf(guard!)).toBeLessThan(rules.indexOf(directMode!));
   });
 
 

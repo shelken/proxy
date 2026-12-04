@@ -9,7 +9,7 @@ import {
   assertAllRuleSetsDeclared,
   assertCatchAllAfterServices,
   assertMyDirectAndProxyBeforeServices,
-  assertMyProxyQuicBeforeExempt,
+  assertQuicBlocked,
   assertRejectBeforeClashMode,
 } from "./lib/contracts.ts";
 
@@ -224,8 +224,8 @@ describe("共享顺序契约（路由器侧）", () => {
     assertCatchAllAfterServices(rules, router.outbounds);
   });
 
-  test("MyProxy 的 QUIC 拒绝先于国内豁免", () => {
-    assertMyProxyQuicBeforeExempt(rules);
+  test("QUIC 443/80 一律拒绝", () => {
+    assertQuicBlocked(rules);
   });
 });
 

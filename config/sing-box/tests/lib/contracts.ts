@@ -75,18 +75,14 @@ export const assertCatchAllAfterServices = (
   });
 };
 
-// MyProxy 与 ChinaMax 重叠的域名（如 minimax.io）不能被国内 QUIC 豁免直连，
-// 先 reject 降级 TCP，再由服务规则走代理。
-export const assertMyProxyQuicBeforeExempt = (rules: Rule[]) => {
+// QUIC 443/80 一律 reject，不设国内直连豁免（ADR-0008）。
+// 豁免会让宽泛清单（如 ChinaMax 的 +.cn）截走具体服务域名。
+export const assertQuicBlocked = (rules: Rule[]) => {
   const quic = rules.filter((r) => r.network === "udp" && asArray(r.port).includes(443));
-  const exempt = quic.find((r) => r.outbound === "direct");
-  const myProxyReject = quic.find(
-    (r) => r.action === "reject" && asArray(r.rule_set).includes("MyProxy"),
-  );
-  // 清单不在当前设置里时无此约束
-  if (!exempt || !myProxyReject) return;
-  expect(myProxyReject?.no_drop).toBe(true);
-  expect(rules.indexOf(myProxyReject!)).toBeLessThan(rules.indexOf(exempt!));
+  const blanket = quic.find((r) => r.action === "reject" && r.rule_set === undefined);
+  expect(blanket).toBeDefined();
+  expect(blanket?.no_drop).toBe(true);
+  expect(quic.filter((r) => r.outbound !== undefined)).toEqual([]);
 };
 
 // 规则引用的 rule_set tag 必须已声明。内核对未声明的 tag 只在运行期静默不命中，

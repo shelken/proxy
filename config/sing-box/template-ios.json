@@ -515,38 +515,6 @@
           443,
           80
         ],
-        "rule_set": "MyProxy",
-        "action": "reject",
-        "no_drop": true
-      },
-      {
-        "network": "udp",
-        "port": [
-          443,
-          80
-        ],
-        "rule_set": [
-          "ChinaMax",
-          "cftunnel",
-          "geoip-cn"
-        ],
-        "outbound": "direct-cn"
-      },
-      {
-        "network": "udp",
-        "port": [
-          443,
-          80
-        ],
-        "rule_set": "Lan",
-        "outbound": "direct"
-      },
-      {
-        "network": "udp",
-        "port": [
-          443,
-          80
-        ],
         "action": "reject",
         "no_drop": true
       },
