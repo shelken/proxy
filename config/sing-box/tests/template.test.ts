@@ -181,15 +181,23 @@ describe("template.json structural verification", () => {
     }
   });
 
-  test("出站拨号解析跟随系统 DNS，而非固定公网解析器", () => {
-    // 拨号解析（direct 出站的 lookup）不走 dns.rules，只认 default_domain_resolver。
-    // 实测：dns.rules 里给 test.internal 配了 dns-lan 也拦不住拨号，
-    // 内核直接 lookup → NXDOMAIN。必须在这里指到 dns-lan（type:local，
-    // 跟随 DHCP）：局域网内打路由器拿内网 IP，在外面打运营商 DNS。
+  test("拨号解析：direct 走阿里 DoH，其余出站用系统 DNS", () => {
+    // 拨号解析不走 dns.rules，只认 default_domain_resolver / 出站 domain_resolver。
+    // 内网名在 DNS 规则阶段已拿到真实 IP，拨号阶段只剩公网直连域名，
+    // 这些走阿里 DoH（#185：防明文 53 劫持，20ms vs 45ms）。
     expect(resolverServer(template.route?.default_domain_resolver)).toBe("dns-lan");
+    const direct = (template.outbounds ?? []).find(
+      (o: Record<string, unknown>) => o.tag === "direct",
+    );
+    expect(resolverServer(direct?.domain_resolver)).toBe("dns-direct-cn");
     // 指向的 server 必须在 dns.servers 里真实存在，否则内核启动 FATAL
     const tags = (template.dns?.servers ?? []).map((s) => s.tag);
-    expect(tags).toContain(resolverServer(template.route.default_domain_resolver));
+    for (const tag of [
+      resolverServer(template.route.default_domain_resolver),
+      resolverServer(direct?.domain_resolver),
+    ]) {
+      expect(tags).toContain(tag);
+    }
   });
 
   test("TUN 网段与排除段、FakeIP 池三方互斥", () => {
@@ -256,6 +264,18 @@ describe("template.json structural verification", () => {
 
     const ruleSetDl = urltests.find((o) => o.tag === "rule-set-dl-group");
     expect(ruleSetDl?.interval).toBe("30m0s");
+  });
+
+  test("dns-direct-cn 使用直连阿里 DoH（不走代理、不走明文 UDP 53）", () => {
+    const cn = (template.dns?.servers ?? []).find(
+      (s: Record<string, unknown>) => s.tag === "dns-direct-cn",
+    );
+    expect(cn).toBeDefined();
+    expect(cn.type).toBe("https");
+    expect(cn.server).toBe("223.5.5.5");
+    expect(cn.detour).toBeUndefined();
+    expect(cn.tls?.enabled).toBe(true);
+    expect(cn.tls?.server_name).toBe("dns.alidns.com");
   });
 
   test("tun 保持双栈，fakeip 只发 v4（无 inet6_range）", () => {

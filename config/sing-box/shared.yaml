@@ -9,6 +9,10 @@ log:
 
 dns-servers:
   - type: https
+    tag: dns-direct-cn
+    server: 223.5.5.5
+    tls: { enabled: true, server_name: dns.alidns.com }
+  - type: https
     tag: dns-proxy
     server: 1.1.1.1
     detour: dns-auto
@@ -38,7 +42,7 @@ experimental:
 
 # 内部出站：DNS 与规则集下载使用，客户端面板不显示。面板显示的分组在 settings.yaml 的 groups
 outbounds:
-  - { type: direct, tag: direct }
+  - { type: direct, tag: direct, domain_resolver: dns-direct-cn }
   - type: urltest
     tag: dns-auto
     outbounds: ["(?i)(vps|hy2|selfhost)", "(?i)(港|HK|Hong)", "(?i)(日本|川日|东京|大阪|泉日|埼玉|沪日|深日|JP|Japan)", "(?i)(新加坡|坡|狮城|SG|Singapore)"]

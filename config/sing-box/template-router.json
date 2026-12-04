@@ -6,6 +6,15 @@
     "servers": [
       {
         "type": "https",
+        "tag": "dns-direct-cn",
+        "server": "223.5.5.5",
+        "tls": {
+          "enabled": true,
+          "server_name": "dns.alidns.com"
+        }
+      },
+      {
+        "type": "https",
         "tag": "dns-proxy",
         "detour": "dns-auto",
         "server": "1.1.1.1",
@@ -100,7 +109,8 @@
   "outbounds": [
     {
       "type": "direct",
-      "tag": "direct"
+      "tag": "direct",
+      "domain_resolver": "dns-direct-cn"
     },
     {
       "type": "urltest",
