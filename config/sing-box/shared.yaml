@@ -9,10 +9,6 @@ log:
 
 dns-servers:
   - type: https
-    tag: dns-direct-cn
-    server: 223.5.5.5
-    tls: { enabled: true, server_name: dns.alidns.com }
-  - type: https
     tag: dns-proxy
     server: 1.1.1.1
     detour: dns-auto
@@ -21,12 +17,14 @@ dns-servers:
 
 dns-options: { strategy: prefer_ipv4, optimistic: true, final: dns-proxy }
 
-# DNS 规则的顺序即匹配顺序；rule_set 里写 settings.yaml 的规则名，-dns 是它的域名版伴生，自动声明
+# DNS 规则的顺序即匹配顺序；rule_set 里写 settings.yaml 的规则名，-dns 是它的域名版伴生，自动声明。
+# DNS 层只按解析需求决定真实 IP 还是 FakeIP，不按路由清单分流（ADR-0017）：
+# 内网、DDNS、PTR、静态应答走本地解析器，其余 A/AAAA 一律 FakeIP。
 dns-rules:
   - { rule_set: [MyReject-dns, OculusTelemetry-dns], action: reject }
   # local. 本身没有设备记录；精确空应答保留 *.local 的 mDNS 与服务发现。
   - { domain: [local], action: predefined }
-  - { rule_set: [Lan-dns, MyDirect-dns], server: dns-lan, disable_optimistic_cache: true }
+  - { rule_set: [Lan-dns], server: dns-lan, disable_optimistic_cache: true }
   - { clash_mode: direct, server: dns-lan }
   - { query_type: [PTR], server: dns-lan }
   - { query_type: [A, AAAA], server: dns-fakeip }

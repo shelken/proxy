@@ -125,6 +125,7 @@ rules:
   - { name: PayPal, source: geosite:paypal, to: paypal }
   - { name: Apple, source: geosite:apple, to: apple }
 
+  - { name: MyCatchAll, source: ../rules/custom/MyCatchAll.yaml, to: direct }
   - { name: ChinaMax, source: geosite:cn, to: direct }
   - { name: Lan, source: ../rules/custom/Lan.yaml, to: direct }
   - { name: cftunnel, source: ../rules/custom/cftunnel.yaml, to: direct }

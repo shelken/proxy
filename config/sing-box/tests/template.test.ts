@@ -6,6 +6,7 @@ import { runSingBoxCheck } from "./lib/stub-placeholders.ts";
 import {
   asArray,
   assertAllRuleSetsDeclared,
+  assertCatchAllAfterServices,
   assertMyDirectAndProxyBeforeServices,
   assertMyProxyQuicBeforeExempt,
   assertRejectBeforeClashMode,
@@ -131,9 +132,9 @@ describe("template.json structural verification", () => {
     expect(ptrRule.server).toBe("dns-lan");
   });
 
-  test("个人域规则集走系统 DNS 且排在 FakeIP 之前", () => {
+  test("DDNS 与自建域走系统 DNS 且排在 FakeIP 之前", () => {
     const rules = template.dns?.rules ?? [];
-    const zoneRule = rules.find((r) => r.rule_set?.includes("MyDirect-dns"));
+    const zoneRule = rules.find((r) => asArray(r.domain_suffix).includes("ooooo.space"));
     expect(zoneRule).toBeDefined();
     const zoneIndex = rules.indexOf(zoneRule);
     // 必须是 dns-lan：局域网内由路由器应答真实内网 IP，
@@ -257,18 +258,6 @@ describe("template.json structural verification", () => {
     expect(ruleSetDl?.interval).toBe("30m0s");
   });
 
-  test("dns-direct-cn 使用直连阿里 DoH（不走代理、不走明文 UDP 53）", () => {
-    const cn = (template.dns?.servers ?? []).find(
-      (s: Record<string, unknown>) => s.tag === "dns-direct-cn",
-    );
-    expect(cn).toBeDefined();
-    expect(cn.type).toBe("https");
-    expect(cn.server).toBe("223.5.5.5");
-    expect(cn.detour).toBeUndefined();
-    expect(cn.tls?.enabled).toBe(true);
-    expect(cn.tls?.server_name).toBe("dns.alidns.com");
-  });
-
   test("tun 保持双栈，fakeip 只发 v4（无 inet6_range）", () => {
     const tun = template.inbounds.find((i) => i.type === "tun");
     expect(tun.address.some((addr: string) => addr.includes(":"))).toBe(true);
@@ -293,6 +282,10 @@ describe("template.json structural verification", () => {
 
   test("MyDirect/MyProxy 排在所有服务规则之前（ADR-0007）", () => {
     assertMyDirectAndProxyBeforeServices(template.route?.rules ?? [], template.outbounds ?? []);
+  });
+
+  test("宽泛后缀排在服务规则之后（ADR-0017）", () => {
+    assertCatchAllAfterServices(template.route?.rules ?? [], template.outbounds ?? []);
   });
 
   test("DNS 层拦截引用的都是 settings 里的规则，且排在 FakeIP 之前", () => {

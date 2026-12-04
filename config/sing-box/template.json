@@ -10,15 +10,6 @@
       },
       {
         "type": "https",
-        "tag": "dns-direct-cn",
-        "server": "223.5.5.5",
-        "tls": {
-          "enabled": true,
-          "server_name": "dns.alidns.com"
-        }
-      },
-      {
-        "type": "https",
         "tag": "dns-proxy",
         "detour": "dns-auto",
         "server": "1.1.1.1",
@@ -45,6 +36,14 @@
         "action": "predefined"
       },
       {
+        "domain_suffix": [
+          "ooooo.space",
+          "yoooo.xyz"
+        ],
+        "server": "dns-lan",
+        "disable_optimistic_cache": true
+      },
+      {
         "rule_set": [
           "MyReject-dns",
           "OculusTelemetry-dns"
@@ -56,10 +55,7 @@
         "action": "predefined"
       },
       {
-        "rule_set": [
-          "Lan-dns",
-          "MyDirect-dns"
-        ],
+        "rule_set": "Lan-dns",
         "server": "dns-lan",
         "disable_optimistic_cache": true
       },
@@ -590,6 +586,10 @@
         "outbound": "apple"
       },
       {
+        "rule_set": "MyCatchAll",
+        "outbound": "direct"
+      },
+      {
         "rule_set": "ChinaMax",
         "outbound": "direct"
       },
@@ -651,12 +651,6 @@
         "type": "remote",
         "tag": "Lan-dns",
         "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/Lan-dns.srs",
-        "update_interval": "24h0m0s"
-      },
-      {
-        "type": "remote",
-        "tag": "MyDirect-dns",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/MyDirect-dns.srs",
         "update_interval": "24h0m0s"
       },
       {
@@ -801,6 +795,12 @@
         "type": "remote",
         "tag": "Apple",
         "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/Apple.srs",
+        "update_interval": "24h0m0s"
+      },
+      {
+        "type": "remote",
+        "tag": "MyCatchAll",
+        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/MyCatchAll.srs",
         "update_interval": "24h0m0s"
       },
       {

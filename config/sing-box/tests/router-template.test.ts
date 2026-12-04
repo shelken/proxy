@@ -7,6 +7,7 @@ import { runSingBoxCheck } from "./lib/stub-placeholders.ts";
 import {
   asArray,
   assertAllRuleSetsDeclared,
+  assertCatchAllAfterServices,
   assertMyDirectAndProxyBeforeServices,
   assertMyProxyQuicBeforeExempt,
   assertRejectBeforeClashMode,
@@ -142,9 +143,7 @@ describe("DNS 归属契约：底模与 overlay 的分界", () => {
     expect(router.dns.servers.some((s: any) => s.tag === "dns-lan")).toBe(false);
   });
 
-  test("自有直连域与局域网清单指向 overlay 提供的 dns-lan", () => {
-    const mine = router.dns.rules.find((r: any) => asArray(r.rule_set).includes("MyDirect-dns"));
-    expect(mine.server).toBe("dns-lan");
+  test("局域网清单指向 overlay 提供的 dns-lan", () => {
     const lan = router.dns.rules.find((r: any) =>
       asArray(r.rule_set).includes("Lan-dns"),
     );
@@ -219,6 +218,10 @@ describe("共享顺序契约（路由器侧）", () => {
 
   test("MyDirect/MyProxy 排在所有服务规则之前（ADR-0007）", () => {
     assertMyDirectAndProxyBeforeServices(rules, router.outbounds);
+  });
+
+  test("宽泛后缀排在服务规则之后（ADR-0017）", () => {
+    assertCatchAllAfterServices(rules, router.outbounds);
   });
 
   test("MyProxy 的 QUIC 拒绝先于国内豁免", () => {

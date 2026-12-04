@@ -171,7 +171,7 @@ describe("骨架与 settings 的关系", () => {
   });
 
   test("平台文件引用的规则被删除或改名：构建失败并点名", () => {
-    for (const name of ["Lan", "MyProxy", "ChinaMax", "MyReject", "MyDirect", "cftunnel", "geoip-cn"]) {
+    for (const name of ["Lan", "MyProxy", "ChinaMax", "MyReject", "OculusTelemetry", "cftunnel", "geoip-cn"]) {
       expect(() => policy(mutate((d) => { d.rules = d.rules.filter((r: any) => r.name !== name); }))).toThrow(
         new RegExp(`rule_set 里的 ${name}(-dns)? 既不是`),
       );

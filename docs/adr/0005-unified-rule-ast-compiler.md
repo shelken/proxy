@@ -12,9 +12,9 @@
 ## Decision
 
 1. **外部规则生态对齐**：外部通用规则不再在本地做跨端语法转译，清单以 `geosite:x` / `geoip:x` 直接引用 MetaCubeX/meta-rules-dat 的三端同源资产（`.srs` / mihomo yaml / 原始 `.list`，后者为 mihomo text 或 DOMAIN-SET 兼容形态而非 RULE-SET），CI 构建时直接镜像下载落盘，零解析零编译；
-2. **内部规则声明式 YAML**：本地自定义规则全量从 `custom/*.list` 迁移为 `custom/*.yaml`，采用紧凑字典 AST 语法，天然支持数组、端口范围（`port_range`）与结构化逻辑规则（`logical` 子树）；
+2. **内部规则声明式 YAML**：本地自定义规则全量从 `custom/*.list` 迁移为 `custom/*.yaml`，采用紧凑字典 AST 语法，支持数组与结构化逻辑规则（`logical` 子树）；字段集合由 `scripts/rules-compile.ts` 的 `FIELDS` 表统一驱动，未知字段构建期报错；
 3. **内部编译器极端收敛**：`scripts/rules-compile.ts` 彻底废弃所有文本行 split 与括号状态机代码，仅保留针对 `custom/*.yaml` 的结构化映射输出：
-   - `emitSingbox`：结构化映射为 sing-box 源 JSON，原生支持 `port_range`，官方 compile 为 `.srs`，并自动过滤生成 `-dns` 伴生；
+   - `emitSingbox`：结构化映射为 sing-box 源 JSON，官方 compile 为 `.srs`，并自动过滤生成 `-dns` 伴生；
    - `emitClash`：输出 Mihomo classical yaml payload；
    - `emitPlain`：输出 Loon / Surge 标准文本列表；
 4. **fail fast**：内部 YAML 出现未知字段时构建期直接报错；`IP-ASN` 在 sing-box 端无法表达（1.12.0 移除行内匹配），warn 后放弃，mihomo / Loon 端保留。
@@ -26,7 +26,3 @@
 - 外部列表的数据源随镜像切换发生变化：`ChinaMax` 近似替代为 v2fly `geosite:cn`，
   `Advertising` 等从 blackmatrix7 聚合列表切换为 v2fly 社区分类，覆盖面存在差异；
   `Hijacking` / `Privacy` / `Lan` 无上游等价分类，一次性转为本地 `custom/*.yaml` 维护。
-
-## 后续（2026-11-06）：规则字段收成字段表
-
-规则字段现由 `scripts/rules-compile.ts` 的 `FIELDS` 字段表统一驱动解析与三端发射。上文提到的 `domain_regex`、`source_ip_cidr`、`port_range`、`source_port`、`source_port_range`、`network` 因 `custom/*.yaml` 零使用而删除（Loon 的 `PROTOCOL` 方言随 `network` 一并移除），写入它们构建期报「未知的规则字段」。

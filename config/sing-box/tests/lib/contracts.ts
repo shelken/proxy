@@ -51,6 +51,28 @@ export const assertMyDirectAndProxyBeforeServices = (
   if (mySelfhost >= 0 && myProxy >= 0) expect(mySelfhost).toBeLessThan(myProxy);
 };
 
+// ADR-0017：TLD 级兜底（MyCatchAll）排在所有服务规则之后，具体规则先命中。
+export const assertCatchAllAfterServices = (
+  rules: Rule[],
+  outbounds: Array<{ tag: string; type: string }>,
+) => {
+  const serviceOutbounds = new Set(
+    outbounds
+      .filter((o) => o.type === "selector" || o.type === "urltest")
+      .map((o) => o.tag),
+  );
+  for (const generic of ["direct", "proxy", "selfhost", "torrent", "download", "ts-ep"])
+    serviceOutbounds.delete(generic);
+  const catchAll = rules.findIndex(
+    (r) => r.outbound === "direct" && asArray(r.rule_set).includes("MyCatchAll"),
+  );
+  if (catchAll < 0) return;
+  rules.forEach((r, i) => {
+    if (r.outbound !== undefined && serviceOutbounds.has(r.outbound))
+      expect(catchAll).toBeGreaterThan(i);
+  });
+};
+
 // MyProxy 与 ChinaMax 重叠的域名（如 minimax.io）不能被国内 QUIC 豁免直连，
 // 先 reject 降级 TCP，再由服务规则走代理。
 export const assertMyProxyQuicBeforeExempt = (rules: Rule[]) => {
