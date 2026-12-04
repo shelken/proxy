@@ -60,6 +60,14 @@
         "action": "predefined"
       },
       {
+        "domain_suffix": [
+          "ooooo.space",
+          "yoooo.xyz"
+        ],
+        "server": "dns-lan",
+        "disable_optimistic_cache": true
+      },
+      {
         "rule_set": [
           "MyReject-dns",
           "OculusTelemetry-dns"
@@ -71,10 +79,7 @@
         "action": "predefined"
       },
       {
-        "rule_set": [
-          "Lan-dns",
-          "MyDirect-dns"
-        ],
+        "rule_set": "Lan-dns",
         "server": "dns-lan",
         "disable_optimistic_cache": true
       },
@@ -85,18 +90,6 @@
       {
         "query_type": "PTR",
         "server": "dns-lan"
-      },
-      {
-        "query_type": [
-          "A",
-          "AAAA"
-        ],
-        "rule_set": "MyProxy-dns",
-        "server": "dns-fakeip"
-      },
-      {
-        "rule_set": "ChinaMax-dns",
-        "server": "dns-direct-cn"
       },
       {
         "query_type": [
@@ -155,6 +148,11 @@
     {
       "type": "direct",
       "tag": "direct"
+    },
+    {
+      "type": "direct",
+      "tag": "direct-cn",
+      "domain_resolver": "dns-direct-cn"
     },
     {
       "type": "urltest",
@@ -517,30 +515,6 @@
           443,
           80
         ],
-        "rule_set": "MyProxy",
-        "action": "reject",
-        "no_drop": true
-      },
-      {
-        "network": "udp",
-        "port": [
-          443,
-          80
-        ],
-        "rule_set": [
-          "ChinaMax",
-          "Lan",
-          "cftunnel",
-          "geoip-cn"
-        ],
-        "outbound": "direct"
-      },
-      {
-        "network": "udp",
-        "port": [
-          443,
-          80
-        ],
         "action": "reject",
         "no_drop": true
       },
@@ -633,22 +607,6 @@
         "outbound": "apple"
       },
       {
-        "rule_set": "ChinaMax",
-        "outbound": "direct"
-      },
-      {
-        "rule_set": "Lan",
-        "outbound": "direct"
-      },
-      {
-        "rule_set": "cftunnel",
-        "outbound": "direct"
-      },
-      {
-        "rule_set": "geoip-cn",
-        "outbound": "direct"
-      },
-      {
         "rule_set": "Facebook",
         "outbound": "proxy"
       },
@@ -675,6 +633,26 @@
       {
         "rule_set": "YouTube",
         "outbound": "proxy"
+      },
+      {
+        "rule_set": "Lan",
+        "outbound": "direct"
+      },
+      {
+        "rule_set": "MyCatchAll",
+        "outbound": "direct-cn"
+      },
+      {
+        "rule_set": "ChinaMax",
+        "outbound": "direct-cn"
+      },
+      {
+        "rule_set": "cftunnel",
+        "outbound": "direct-cn"
+      },
+      {
+        "rule_set": "geoip-cn",
+        "outbound": "direct-cn"
       }
     ],
     "rule_set": [
@@ -694,24 +672,6 @@
         "type": "remote",
         "tag": "Lan-dns",
         "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/Lan-dns.srs",
-        "update_interval": "24h0m0s"
-      },
-      {
-        "type": "remote",
-        "tag": "MyDirect-dns",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/MyDirect-dns.srs",
-        "update_interval": "24h0m0s"
-      },
-      {
-        "type": "remote",
-        "tag": "MyProxy-dns",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/MyProxy-dns.srs",
-        "update_interval": "24h0m0s"
-      },
-      {
-        "type": "remote",
-        "tag": "ChinaMax-dns",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/ChinaMax-dns.srs",
         "update_interval": "24h0m0s"
       },
       {
@@ -860,30 +820,6 @@
       },
       {
         "type": "remote",
-        "tag": "ChinaMax",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/ChinaMax.srs",
-        "update_interval": "24h0m0s"
-      },
-      {
-        "type": "remote",
-        "tag": "Lan",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/Lan.srs",
-        "update_interval": "24h0m0s"
-      },
-      {
-        "type": "remote",
-        "tag": "cftunnel",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/cftunnel.srs",
-        "update_interval": "24h0m0s"
-      },
-      {
-        "type": "remote",
-        "tag": "geoip-cn",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/geoip-cn.srs",
-        "update_interval": "24h0m0s"
-      },
-      {
-        "type": "remote",
         "tag": "Facebook",
         "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/Facebook.srs",
         "update_interval": "24h0m0s"
@@ -922,6 +858,36 @@
         "type": "remote",
         "tag": "YouTube",
         "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/YouTube.srs",
+        "update_interval": "24h0m0s"
+      },
+      {
+        "type": "remote",
+        "tag": "Lan",
+        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/Lan.srs",
+        "update_interval": "24h0m0s"
+      },
+      {
+        "type": "remote",
+        "tag": "MyCatchAll",
+        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/MyCatchAll.srs",
+        "update_interval": "24h0m0s"
+      },
+      {
+        "type": "remote",
+        "tag": "ChinaMax",
+        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/ChinaMax.srs",
+        "update_interval": "24h0m0s"
+      },
+      {
+        "type": "remote",
+        "tag": "cftunnel",
+        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/cftunnel.srs",
+        "update_interval": "24h0m0s"
+      },
+      {
+        "type": "remote",
+        "tag": "geoip-cn",
+        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/geoip-cn.srs",
         "update_interval": "24h0m0s"
       }
     ],

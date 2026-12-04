@@ -5,9 +5,10 @@ import { runSingBoxCheck } from "./lib/stub-placeholders.ts";
 import {
   asArray,
   assertAllRuleSetsDeclared,
+  assertCatchAllAfterServices,
+  assertLanBeforeBroadDirect,
   assertMyDirectAndProxyBeforeServices,
-  assertMyProxyDnsBeforeChinaMax,
-  assertMyProxyQuicBeforeExempt,
+  assertQuicBlocked,
   assertRejectBeforeClashMode,
 } from "./lib/contracts.ts";
 
@@ -36,11 +37,8 @@ export const assertMagicDns = (dns: Record<string, any>) => {
   const ts = dnsRules.findIndex(
     (r) => r.server === "dns-ts" && asArray(r.preferred_by).join() === "dns-ts",
   );
-  const china = dnsRules.findIndex((r) => asArray(r.rule_set).includes("ChinaMax-dns"));
   const fake = dnsRules.findIndex((r) => r.server === "dns-fakeip");
   expect(ts).toBeGreaterThanOrEqual(0);
-  // ChinaMax 不在当前设置里时无此约束
-  if (china >= 0) expect(ts).toBeLessThan(china);
   expect(ts).toBeLessThan(fake);
   const server = (dns.servers ?? []).find((s: any) => s.tag === "dns-ts");
   expect(server?.accept_default_resolvers ?? false).toBe(false);
@@ -112,7 +110,7 @@ describe("template-ios.json 结构契约（ADR-0010）", () => {
     expect(ep.exit_node).toBeUndefined();
   });
 
-  test("MagicDNS 规则排在 ChinaMax-dns 与 FakeIP 之前，且不接管默认解析", () => {
+  test("MagicDNS 规则排在 FakeIP 之前，且不接管默认解析", () => {
     assertMagicDns(ios.dns);
   });
 
@@ -143,12 +141,16 @@ describe("共享顺序契约（iOS 侧）", () => {
     assertMyDirectAndProxyBeforeServices(rules, ios.outbounds);
   });
 
-  test("MyProxy 的 QUIC 拒绝先于国内豁免（ADR-0011）", () => {
-    assertMyProxyQuicBeforeExempt(rules);
+  test("宽泛后缀排在服务规则之后（ADR-0017）", () => {
+    assertCatchAllAfterServices(rules, ios.outbounds);
   });
 
-  test("MyProxy-dns 先于 ChinaMax-dns（ADR-0011）", () => {
-    assertMyProxyDnsBeforeChinaMax(ios.dns.rules);
+  test("Lan 排在 MyCatchAll 与 ChinaMax 之前（tplogin.cn 同时命中）", () => {
+    assertLanBeforeBroadDirect(rules);
+  });
+
+  test("QUIC 443/80 一律拒绝", () => {
+    assertQuicBlocked(rules);
   });
 });
 
@@ -200,28 +202,10 @@ describe("变异验证：断言能拦住坏情况", () => {
     expect(() => assertMyDirectAndProxyBeforeServices(r, ios.outbounds)).toThrow();
   });
 
-  test("MyProxy 的 QUIC 拒绝移到国内豁免之后 → assertMyProxyQuicBeforeExempt 必须失败", () => {
+  test("给 QUIC 加回直连豁免 → assertQuicBlocked 必须失败", () => {
     const bad = clone(ios);
-    const r = bad.route.rules;
-    const idx = r.findIndex(
-      (x: any) => x.action === "reject" && asArray(x.rule_set).includes("MyProxy"),
-    );
-    if (idx < 0) return; // 当前设置无此规则
-    const [moved] = r.splice(idx, 1);
-    const exemptIdx = r.findIndex((x: any) => x.network === "udp" && x.outbound === "direct");
-    r.splice(exemptIdx + 1, 0, moved);
-    expect(() => assertMyProxyQuicBeforeExempt(r)).toThrow();
-  });
-
-  test("MyProxy-dns 移到 ChinaMax-dns 之后 → assertMyProxyDnsBeforeChinaMax 必须失败", () => {
-    const bad = clone(ios);
-    const d = bad.dns.rules;
-    const idx = d.findIndex((x: any) => asArray(x.rule_set).includes("MyProxy-dns"));
-    const chinaIdx = d.findIndex((x: any) => asArray(x.rule_set).includes("ChinaMax-dns"));
-    if (idx < 0 || chinaIdx < 0) return; // 伴生不在当前设置里，无可移动的坏例
-    const [moved] = d.splice(idx, 1);
-    d.splice(chinaIdx + 1, 0, moved);
-    expect(() => assertMyProxyDnsBeforeChinaMax(d)).toThrow();
+    bad.route.rules.push({ network: "udp", port: [443, 80], outbound: "direct" });
+    expect(() => assertQuicBlocked(bad.route.rules)).toThrow();
   });
 
   test("路由 preferred_by 改成不存在的 tag → assertPreferredByTsEp 必须失败（防 postmortem-014 恒真坑）", () => {

@@ -6,9 +6,10 @@ import { runSingBoxCheck } from "./lib/stub-placeholders.ts";
 import {
   asArray,
   assertAllRuleSetsDeclared,
+  assertCatchAllAfterServices,
+  assertLanBeforeBroadDirect,
   assertMyDirectAndProxyBeforeServices,
-  assertMyProxyDnsBeforeChinaMax,
-  assertMyProxyQuicBeforeExempt,
+  assertQuicBlocked,
   assertRejectBeforeClashMode,
 } from "./lib/contracts.ts";
 
@@ -67,41 +68,24 @@ describe("template.json structural verification", () => {
   });
 
 
-  test("QUIC 守卫排在拦截之后，国内直连的 HTTP/3 才放行", () => {
+  test("QUIC 443/80 一律拒绝，不设国内直连豁免", () => {
     const rules = template.route?.rules ?? [];
-    const quicRules = rules.filter(
-      (r) => r.network === "udp" && asArray(r.port).includes(443),
-    );
-    // 两条成套：先给国内直连放行，再兜底 reject。单留 reject 会让国内 CDN 的
-    // HTTP/3 无差别降级；只放行不 reject 则代理侧 QUIC 打进承载差的机场 UDP。
-    const exempt = quicRules.find((r) => r.outbound === "direct");
-    const reject = quicRules.find(
-      (r) => r.action === "reject" && r.rule_set === undefined,
-    );
-    expect(exempt).toBeDefined();
-    expect(reject).toBeDefined();
-    expect(rules.indexOf(exempt)).toBeLessThan(rules.indexOf(reject));
+    assertQuicBlocked(rules);
 
-    assertMyProxyQuicBeforeExempt(rules);
-
-    // 豁免必须排在广告/黑名单拦截之后：国内 CDN 承载大量统计域名（hm.baidu.com
-    // 同属 ChinaMax 与 Advertising，loggw-ex.alipay.com 同属 ChinaMax 与 MyReject），
-    // 豁免若抢先，这些域名走 HTTP/3 时会被放行为 direct，与拦截被截胡是同一类病。
-    const adReject = rules.find(
-      (r) => r.action === "reject" && asArray(r.rule_set).includes("Advertising"),
+    // 守卫必须排在 clash_mode 之前：direct/global 两模式下 QUIC 都降级 TCP（ADR-0008 决策 6）。
+    const guard = rules.find(
+      (r) =>
+        r.network === "udp" &&
+        asArray(r.port).includes(443) &&
+        r.action === "reject" &&
+        r.rule_set === undefined,
     );
-    expect(adReject).toBeDefined();
-    expect(rules.indexOf(adReject)).toBeLessThan(rules.indexOf(exempt));
-
-    // no_drop：默认 method 在 30s 内触发超过 50 次会退化为静默丢包（不回 ICMP），
-    // 客户端只能等 QUIC 超时，正是"国内网站首屏卡顿"的来源。置 true 恒回 ICMP。
-    expect(reject?.no_drop).toBe(true);
+    const directMode = rules.find((r) => r.clash_mode === "direct");
+    expect(guard).toBeDefined();
+    expect(directMode).toBeDefined();
+    expect(rules.indexOf(guard!)).toBeLessThan(rules.indexOf(directMode!));
   });
 
-
-  test("MyProxy-dns 先于 ChinaMax-dns，重叠域名不被国内解析抢先（ADR-0011）", () => {
-    assertMyProxyDnsBeforeChinaMax(template.dns?.rules ?? []);
-  });
 
   test("configures prefer_ipv4 DNS strategy", () => {
     expect(template.dns?.strategy).toBe("prefer_ipv4");
@@ -136,9 +120,9 @@ describe("template.json structural verification", () => {
     expect(ptrRule.server).toBe("dns-lan");
   });
 
-  test("个人域规则集走系统 DNS 且排在 FakeIP 之前", () => {
+  test("DDNS 与自建域走系统 DNS 且排在 FakeIP 之前", () => {
     const rules = template.dns?.rules ?? [];
-    const zoneRule = rules.find((r) => r.rule_set?.includes("MyDirect-dns"));
+    const zoneRule = rules.find((r) => asArray(r.domain_suffix).includes("ooooo.space"));
     expect(zoneRule).toBeDefined();
     const zoneIndex = rules.indexOf(zoneRule);
     // 必须是 dns-lan：局域网内由路由器应答真实内网 IP，
@@ -185,15 +169,21 @@ describe("template.json structural verification", () => {
     }
   });
 
-  test("出站拨号解析跟随系统 DNS，而非固定公网解析器", () => {
-    // 拨号解析（direct 出站的 lookup）不走 dns.rules，只认 default_domain_resolver。
-    // 实测：dns.rules 里给 test.internal 配了 dns-lan 也拦不住拨号，
-    // 内核直接 lookup → NXDOMAIN。必须在这里指到 dns-lan（type:local，
-    // 跟随 DHCP）：局域网内打路由器拿内网 IP，在外面打运营商 DNS。
+  test("拨号解析：公网直连走阿里 DoH，内网名跟系统 DNS", () => {
+    // mixed-in 的 CONNECT 直接带域名，不走 dns.rules；内网名必须留给 dns-lan，
+    // 否则 direct 出站会把 nas.lan 发给阿里 DoH。公网直连清单用 direct-cn。
     expect(resolverServer(template.route?.default_domain_resolver)).toBe("dns-lan");
+    const directCn = (template.outbounds ?? []).find(
+      (o: Record<string, unknown>) => o.tag === "direct-cn",
+    );
+    expect(resolverServer(directCn?.domain_resolver)).toBe("dns-direct-cn");
+    const direct = (template.outbounds ?? []).find(
+      (o: Record<string, unknown>) => o.tag === "direct",
+    );
+    expect(direct?.domain_resolver).toBeUndefined();
     // 指向的 server 必须在 dns.servers 里真实存在，否则内核启动 FATAL
     const tags = (template.dns?.servers ?? []).map((s) => s.tag);
-    expect(tags).toContain(resolverServer(template.route.default_domain_resolver));
+    expect(tags).toContain("dns-direct-cn");
   });
 
   test("TUN 网段与排除段、FakeIP 池三方互斥", () => {
@@ -298,6 +288,14 @@ describe("template.json structural verification", () => {
 
   test("MyDirect/MyProxy 排在所有服务规则之前（ADR-0007）", () => {
     assertMyDirectAndProxyBeforeServices(template.route?.rules ?? [], template.outbounds ?? []);
+  });
+
+  test("宽泛后缀排在服务规则之后（ADR-0017）", () => {
+    assertCatchAllAfterServices(template.route?.rules ?? [], template.outbounds ?? []);
+  });
+
+  test("Lan 排在 MyCatchAll 与 ChinaMax 之前（tplogin.cn 同时命中）", () => {
+    assertLanBeforeBroadDirect(template.route?.rules ?? []);
   });
 
   test("DNS 层拦截引用的都是 settings 里的规则，且排在 FakeIP 之前", () => {

@@ -1,5 +1,7 @@
 # sb-sync 放弃设备侧直写 SFM，改走加密订阅 URL
 
+**日期**：2026-09-23
+
 旧交付链路由 `sb-sync sync` 直接读写 SFM 的 Group Container 与 `settings.db`，被 macOS 27 的跨沙盒权限彻底阻断（读数据库报 `authorization denied`），且不存在无需完全磁盘访问权限的合法修复通道。改为利用 SFM 原生的 Remote Profile 订阅机制：客户端把订阅与节点加密成一条 URL，服务端解密后装配并调用官方 `sing-box merge` 响应标准配置 JSON，凭据全程不经第三方
 
 ## Consequences

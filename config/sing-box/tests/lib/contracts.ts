@@ -51,29 +51,49 @@ export const assertMyDirectAndProxyBeforeServices = (
   if (mySelfhost >= 0 && myProxy >= 0) expect(mySelfhost).toBeLessThan(myProxy);
 };
 
-// ADR-0011：MyProxy 与 ChinaMax 重叠的域名（如 minimax.io）不能被国内 QUIC 豁免直连，
-// 先 reject 降级 TCP，再由服务规则走代理。
-export const assertMyProxyQuicBeforeExempt = (rules: Rule[]) => {
-  const quic = rules.filter((r) => r.network === "udp" && asArray(r.port).includes(443));
-  const exempt = quic.find((r) => r.outbound === "direct");
-  const myProxyReject = quic.find(
-    (r) => r.action === "reject" && asArray(r.rule_set).includes("MyProxy"),
+// ADR-0017：TLD 级兜底（MyCatchAll）排在所有服务规则之后，具体规则先命中。
+export const assertCatchAllAfterServices = (
+  rules: Rule[],
+  outbounds: Array<{ tag: string; type: string }>,
+) => {
+  const serviceOutbounds = new Set(
+    outbounds
+      .filter((o) => o.type === "selector" || o.type === "urltest")
+      .map((o) => o.tag),
   );
-  // 清单不在当前设置里时无此约束
-  if (!exempt || !myProxyReject) return;
-  expect(myProxyReject?.no_drop).toBe(true);
-  expect(rules.indexOf(myProxyReject!)).toBeLessThan(rules.indexOf(exempt!));
+  for (const generic of ["direct", "proxy", "selfhost", "torrent", "download", "ts-ep"])
+    serviceOutbounds.delete(generic);
+  const catchAll = rules.findIndex(
+    (r) =>
+      (r.outbound === "direct" || r.outbound === "direct-cn") &&
+      asArray(r.rule_set).includes("MyCatchAll"),
+  );
+  if (catchAll < 0) return;
+  rules.forEach((r, i) => {
+    if (r.outbound !== undefined && serviceOutbounds.has(r.outbound))
+      expect(catchAll).toBeGreaterThan(i);
+  });
 };
 
-// ADR-0011：DNS 层同理，MyProxy-dns 先于 ChinaMax-dns 拿到 FakeIP。
-export const assertMyProxyDnsBeforeChinaMax = (dnsRules: Rule[]) => {
-  const mine = dnsRules.findIndex((r) => asArray(r.rule_set).includes("MyProxy-dns"));
-  const china = dnsRules.findIndex((r) => asArray(r.rule_set).includes("ChinaMax-dns"));
-  // 清单不在当前设置里时无此约束
-  if (mine < 0 || china < 0) return;
-  expect(mine).toBeLessThan(china);
-  expect(dnsRules[mine].server).toBe("dns-fakeip");
-  expect(asArray(dnsRules[mine].query_type)).toEqual(["A", "AAAA"]);
+// Lan 是具体内网清单（tplogin.cn 等），必须排在 .cn / geosite:cn 兜底之前。
+// 否则 mixed-in 直接带域名时，重叠域名被 direct-cn 的 DoH 解析，路由器管理地址可能失效。
+export const assertLanBeforeBroadDirect = (rules: Rule[]) => {
+  const idx = (tag: string) => rules.findIndex((r) => asArray(r.rule_set).includes(tag));
+  const lan = idx("Lan");
+  expect(lan).toBeGreaterThan(-1);
+  for (const tag of ["MyCatchAll", "ChinaMax"]) {
+    expect(idx(tag)).toBeGreaterThan(lan);
+  }
+};
+
+// QUIC 443/80 一律 reject，不设国内直连豁免（ADR-0008）。
+// 豁免会让宽泛清单（如 ChinaMax 的 +.cn）截走具体服务域名。
+export const assertQuicBlocked = (rules: Rule[]) => {
+  const quic = rules.filter((r) => r.network === "udp" && asArray(r.port).includes(443));
+  const blanket = quic.find((r) => r.action === "reject" && r.rule_set === undefined);
+  expect(blanket).toBeDefined();
+  expect(blanket?.no_drop).toBe(true);
+  expect(quic.filter((r) => r.outbound !== undefined)).toEqual([]);
 };
 
 // 规则引用的 rule_set tag 必须已声明。内核对未声明的 tag 只在运行期静默不命中，

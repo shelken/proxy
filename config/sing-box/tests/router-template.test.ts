@@ -7,9 +7,10 @@ import { runSingBoxCheck } from "./lib/stub-placeholders.ts";
 import {
   asArray,
   assertAllRuleSetsDeclared,
+  assertCatchAllAfterServices,
+  assertLanBeforeBroadDirect,
   assertMyDirectAndProxyBeforeServices,
-  assertMyProxyDnsBeforeChinaMax,
-  assertMyProxyQuicBeforeExempt,
+  assertQuicBlocked,
   assertRejectBeforeClashMode,
 } from "./lib/contracts.ts";
 
@@ -143,9 +144,7 @@ describe("DNS 归属契约：底模与 overlay 的分界", () => {
     expect(router.dns.servers.some((s: any) => s.tag === "dns-lan")).toBe(false);
   });
 
-  test("自有直连域与局域网清单指向 overlay 提供的 dns-lan", () => {
-    const mine = router.dns.rules.find((r: any) => asArray(r.rule_set).includes("MyDirect-dns"));
-    expect(mine.server).toBe("dns-lan");
+  test("局域网清单指向 overlay 提供的 dns-lan", () => {
     const lan = router.dns.rules.find((r: any) =>
       asArray(r.rule_set).includes("Lan-dns"),
     );
@@ -222,12 +221,16 @@ describe("共享顺序契约（路由器侧）", () => {
     assertMyDirectAndProxyBeforeServices(rules, router.outbounds);
   });
 
-  test("MyProxy 的 QUIC 拒绝先于国内豁免（ADR-0011）", () => {
-    assertMyProxyQuicBeforeExempt(rules);
+  test("宽泛后缀排在服务规则之后（ADR-0017）", () => {
+    assertCatchAllAfterServices(rules, router.outbounds);
   });
 
-  test("MyProxy-dns 先于 ChinaMax-dns（ADR-0011）", () => {
-    assertMyProxyDnsBeforeChinaMax(router.dns.rules);
+  test("Lan 排在 MyCatchAll 与 ChinaMax 之前（tplogin.cn 同时命中）", () => {
+    assertLanBeforeBroadDirect(rules);
+  });
+
+  test("QUIC 443/80 一律拒绝", () => {
+    assertQuicBlocked(rules);
   });
 });
 

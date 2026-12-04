@@ -26,6 +26,7 @@ dns:
   rules:
     - { domain_suffix: [.int.ooooo.space], query_type: [A], action: predefined, answer: ["*. IN A 192.168.69.46"] }
     - { domain_suffix: [int.ooooo.space], action: predefined }
+    - { domain_suffix: [ooooo.space, yoooo.xyz], server: dns-lan, disable_optimistic_cache: true }
     - { $include: dns-rules }
 
 http_clients:

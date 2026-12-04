@@ -125,11 +125,6 @@ rules:
   - { name: PayPal, source: geosite:paypal, to: paypal }
   - { name: Apple, source: geosite:apple, to: apple }
 
-  - { name: ChinaMax, source: geosite:cn, to: direct }
-  - { name: Lan, source: ../rules/custom/Lan.yaml, to: direct }
-  - { name: cftunnel, source: ../rules/custom/cftunnel.yaml, to: direct }
-  - { name: geoip-cn, source: geoip:cn, to: direct }
-
   - { name: Facebook, source: geosite:facebook, to: proxy }
   - { name: Instagram, source: geosite:instagram, to: proxy }
   - { name: Spotify, source: geosite:spotify, to: proxy }
@@ -137,3 +132,9 @@ rules:
   - { name: TikTok, source: geosite:tiktok, to: proxy }
   - { name: Twitter, source: geosite:twitter, to: proxy }
   - { name: YouTube, source: geosite:youtube, to: proxy }
+
+  - { name: Lan, source: ../rules/custom/Lan.yaml, to: direct }
+  - { name: MyCatchAll, source: ../rules/custom/MyCatchAll.yaml, to: direct-cn }
+  - { name: ChinaMax, source: geosite:cn, to: direct-cn }
+  - { name: cftunnel, source: ../rules/custom/cftunnel.yaml, to: direct-cn }
+  - { name: geoip-cn, source: geoip:cn, to: direct-cn }

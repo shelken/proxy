@@ -43,7 +43,7 @@ just template-check    # 校验生成结果与源文件一致
 
 ## 注意
 
-- 平台模板与 `shared.yaml` 按名字引用部分规则（`MyProxy`、`ChinaMax`、`Lan`、`MyReject`、`MyDirect`、`cftunnel`、`geoip-cn`）。删除或改名这些规则时构建会报错并点名规则，需要同时改 `shared.yaml`
-- `ChinaMax`、`Lan`、`cftunnel`、`geoip-cn` 的 UDP 443 与 80 被强制送往直连，它们的 `to` 必须是 `direct`，否则构建报错
+- 平台模板与 `shared.yaml` 按名字引用部分规则（`Lan`、`MyReject`、`OculusTelemetry`）。删除或改名这些规则时构建会报错并点名规则，需要同时改 `shared.yaml`
+- UDP 443 与 80（QUIC）一律 reject，不设国内直连豁免；所有 QUIC 流量降级 TCP（ADR-0008）
 - 没有匹配 `selfhost` 节点的订阅，直指 `selfhost` 的规则会由 sbtools 回退到 `proxy`
 - 底模结构与设计决策见 [ADR-0015](../adr/0015-settings-yaml-single-entry.md)

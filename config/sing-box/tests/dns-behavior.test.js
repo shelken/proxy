@@ -101,7 +101,7 @@ async function withDNS(run, source = template) {
     group.url = health.url.href;
     const dnsTags = [...new Set((dns.rules ?? []).flatMap(r => Array.isArray(r.rule_set) ? r.rule_set : (r.rule_set ? [r.rule_set] : [])))];
     const localDns = {};
-    for (const name of ["Lan", "MyDirect"]) {
+    for (const name of ["Lan"]) {
       const source = await readFile(new URL(`../../rules/custom/${name}.yaml`, import.meta.url), "utf8");
       localDns[`${name}-dns`] = JSON.parse(emitSingboxDns(parseYamlAst(source))).rules;
     }
