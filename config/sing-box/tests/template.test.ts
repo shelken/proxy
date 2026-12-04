@@ -7,6 +7,7 @@ import {
   asArray,
   assertAllRuleSetsDeclared,
   assertCatchAllAfterServices,
+  assertLanBeforeBroadDirect,
   assertMyDirectAndProxyBeforeServices,
   assertQuicBlocked,
   assertRejectBeforeClashMode,
@@ -291,6 +292,10 @@ describe("template.json structural verification", () => {
 
   test("宽泛后缀排在服务规则之后（ADR-0017）", () => {
     assertCatchAllAfterServices(template.route?.rules ?? [], template.outbounds ?? []);
+  });
+
+  test("Lan 排在 MyCatchAll 与 ChinaMax 之前（tplogin.cn 同时命中）", () => {
+    assertLanBeforeBroadDirect(template.route?.rules ?? []);
   });
 
   test("DNS 层拦截引用的都是 settings 里的规则，且排在 FakeIP 之前", () => {

@@ -6,6 +6,7 @@ import {
   asArray,
   assertAllRuleSetsDeclared,
   assertCatchAllAfterServices,
+  assertLanBeforeBroadDirect,
   assertMyDirectAndProxyBeforeServices,
   assertQuicBlocked,
   assertRejectBeforeClashMode,
@@ -142,6 +143,10 @@ describe("共享顺序契约（iOS 侧）", () => {
 
   test("宽泛后缀排在服务规则之后（ADR-0017）", () => {
     assertCatchAllAfterServices(rules, ios.outbounds);
+  });
+
+  test("Lan 排在 MyCatchAll 与 ChinaMax 之前（tplogin.cn 同时命中）", () => {
+    assertLanBeforeBroadDirect(rules);
   });
 
   test("QUIC 443/80 一律拒绝", () => {

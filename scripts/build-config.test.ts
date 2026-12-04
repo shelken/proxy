@@ -11,6 +11,7 @@ import { artifactName, loadShared, loadSettings, singBoxCommand, type Settings }
 import { buildOne } from "./rules-compile.ts";
 import {
   assertAllRuleSetsDeclared,
+  assertLanBeforeBroadDirect,
   assertMyDirectAndProxyBeforeServices,
   assertQuicBlocked,
   assertRejectBeforeClashMode,
@@ -101,6 +102,7 @@ describe("默认设置：生成结构", () => {
     assertRejectBeforeClashMode(cfg.route.rules);
     assertMyDirectAndProxyBeforeServices(cfg.route.rules, cfg.outbounds);
     assertQuicBlocked(cfg.route.rules);
+    assertLanBeforeBroadDirect(cfg.route.rules);
     assertAllRuleSetsDeclared(cfg.route);
   });
 });
@@ -234,6 +236,7 @@ describe("骨架与 settings 的关系", () => {
       assertRejectBeforeClashMode(cfg.route.rules);
       assertMyDirectAndProxyBeforeServices(cfg.route.rules, cfg.outbounds);
       assertQuicBlocked(cfg.route.rules);
+      assertLanBeforeBroadDirect(cfg.route.rules);
     }
   });
 });

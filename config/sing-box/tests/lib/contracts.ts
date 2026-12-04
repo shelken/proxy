@@ -75,6 +75,17 @@ export const assertCatchAllAfterServices = (
   });
 };
 
+// Lan 是具体内网清单（tplogin.cn 等），必须排在 .cn / geosite:cn 兜底之前。
+// 否则 mixed-in 直接带域名时，重叠域名被 direct-cn 的 DoH 解析，路由器管理地址可能失效。
+export const assertLanBeforeBroadDirect = (rules: Rule[]) => {
+  const idx = (tag: string) => rules.findIndex((r) => asArray(r.rule_set).includes(tag));
+  const lan = idx("Lan");
+  expect(lan).toBeGreaterThan(-1);
+  for (const tag of ["MyCatchAll", "ChinaMax"]) {
+    expect(idx(tag)).toBeGreaterThan(lan);
+  }
+};
+
 // QUIC 443/80 一律 reject，不设国内直连豁免（ADR-0008）。
 // 豁免会让宽泛清单（如 ChinaMax 的 +.cn）截走具体服务域名。
 export const assertQuicBlocked = (rules: Rule[]) => {

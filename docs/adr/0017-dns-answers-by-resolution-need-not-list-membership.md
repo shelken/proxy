@@ -25,4 +25,4 @@ DNS 层不再按路由清单决定给真实 IP 还是 FakeIP：只有本地解�
 - 普通国内域名（`taobao.com`）也拿 FakeIP，直连时由 `direct-cn` 出站的 `domain_resolver`（`dns-direct-cn`，阿里 DoH）解析真实 IP。多一次拨号解析，命中缓存，成本很小
 - DDNS / LAN 保留真实 IP 与 `disable_optimistic_cache`，缓存新鲜度不变；`lan` / `local` 补进 `Lan-dns`，内网名在查询阶段或 `direct` 出站拿真实 IP，不会交给 DoH
 - `dns-direct-cn` 不再做查询期分流，改由 `direct-cn` 出站消费；#185 的防明文 53 劫持与低延迟收益保留
-- 回滚：恢复 `shared.yaml` 的 `MyDirect-dns` 规则与 `MyDirect` 的原有排序；移除 `direct` 出站的 `domain_resolver` 与 `Lan.yaml` 的 `lan`
+- 回滚：恢复 `shared.yaml` 的 `MyDirect-dns` 规则与 `MyDirect` 的原有排序；删除 `MyCatchAll` 规则；把 `ChinaMax` / `cftunnel` / `geoip-cn` 的去向改回 `direct` 并移除 `direct-cn` 出站；移除 `Lan.yaml` 的 `lan` / `local`
