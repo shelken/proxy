@@ -7,7 +7,6 @@ import {
   asArray,
   assertAllRuleSetsDeclared,
   assertMyDirectAndProxyBeforeServices,
-  assertMyProxyDnsBeforeChinaMax,
   assertMyProxyQuicBeforeExempt,
   assertRejectBeforeClashMode,
 } from "./lib/contracts.ts";
@@ -98,10 +97,6 @@ describe("template.json structural verification", () => {
     expect(reject?.no_drop).toBe(true);
   });
 
-
-  test("MyProxy-dns 先于 ChinaMax-dns，重叠域名不被国内解析抢先（ADR-0011）", () => {
-    assertMyProxyDnsBeforeChinaMax(template.dns?.rules ?? []);
-  });
 
   test("configures prefer_ipv4 DNS strategy", () => {
     expect(template.dns?.strategy).toBe("prefer_ipv4");

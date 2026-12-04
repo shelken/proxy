@@ -51,7 +51,7 @@ export const assertMyDirectAndProxyBeforeServices = (
   if (mySelfhost >= 0 && myProxy >= 0) expect(mySelfhost).toBeLessThan(myProxy);
 };
 
-// ADR-0011：MyProxy 与 ChinaMax 重叠的域名（如 minimax.io）不能被国内 QUIC 豁免直连，
+// MyProxy 与 ChinaMax 重叠的域名（如 minimax.io）不能被国内 QUIC 豁免直连，
 // 先 reject 降级 TCP，再由服务规则走代理。
 export const assertMyProxyQuicBeforeExempt = (rules: Rule[]) => {
   const quic = rules.filter((r) => r.network === "udp" && asArray(r.port).includes(443));
@@ -63,17 +63,6 @@ export const assertMyProxyQuicBeforeExempt = (rules: Rule[]) => {
   if (!exempt || !myProxyReject) return;
   expect(myProxyReject?.no_drop).toBe(true);
   expect(rules.indexOf(myProxyReject!)).toBeLessThan(rules.indexOf(exempt!));
-};
-
-// ADR-0011：DNS 层同理，MyProxy-dns 先于 ChinaMax-dns 拿到 FakeIP。
-export const assertMyProxyDnsBeforeChinaMax = (dnsRules: Rule[]) => {
-  const mine = dnsRules.findIndex((r) => asArray(r.rule_set).includes("MyProxy-dns"));
-  const china = dnsRules.findIndex((r) => asArray(r.rule_set).includes("ChinaMax-dns"));
-  // 清单不在当前设置里时无此约束
-  if (mine < 0 || china < 0) return;
-  expect(mine).toBeLessThan(china);
-  expect(dnsRules[mine].server).toBe("dns-fakeip");
-  expect(asArray(dnsRules[mine].query_type)).toEqual(["A", "AAAA"]);
 };
 
 // 规则引用的 rule_set tag 必须已声明。内核对未声明的 tag 只在运行期静默不命中，

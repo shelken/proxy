@@ -12,7 +12,6 @@ import { buildOne } from "./rules-compile.ts";
 import {
   assertAllRuleSetsDeclared,
   assertMyDirectAndProxyBeforeServices,
-  assertMyProxyDnsBeforeChinaMax,
   assertMyProxyQuicBeforeExempt,
   assertRejectBeforeClashMode,
 } from "../config/sing-box/tests/lib/contracts.ts";
@@ -102,7 +101,6 @@ describe("默认设置：生成结构", () => {
     assertRejectBeforeClashMode(cfg.route.rules);
     assertMyDirectAndProxyBeforeServices(cfg.route.rules, cfg.outbounds);
     assertMyProxyQuicBeforeExempt(cfg.route.rules);
-    assertMyProxyDnsBeforeChinaMax(cfg.dns.rules);
     assertAllRuleSetsDeclared(cfg.route);
   });
 });
@@ -233,7 +231,6 @@ describe("骨架与 settings 的关系", () => {
       assertRejectBeforeClashMode(cfg.route.rules);
       assertMyDirectAndProxyBeforeServices(cfg.route.rules, cfg.outbounds);
       assertMyProxyQuicBeforeExempt(cfg.route.rules);
-      assertMyProxyDnsBeforeChinaMax(cfg.dns.rules);
     }
   });
 });
@@ -347,7 +344,6 @@ describe("改真实 settings → 重建三端 → 完整门禁", () => {
       assertRejectBeforeClashMode(cfg.route.rules);
       assertMyDirectAndProxyBeforeServices(cfg.route.rules, cfg.outbounds);
       assertMyProxyQuicBeforeExempt(cfg.route.rules);
-      assertMyProxyDnsBeforeChinaMax(cfg.dns.rules);
       expect(cfg.route.rule_set.map((r: any) => r.tag)).toContain("A B");
       expect(cfg.route.rule_set.find((r: any) => r.tag === "A B").url.endsWith("/A_B.srs")).toBe(true);
     }

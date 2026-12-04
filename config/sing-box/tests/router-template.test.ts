@@ -8,7 +8,6 @@ import {
   asArray,
   assertAllRuleSetsDeclared,
   assertMyDirectAndProxyBeforeServices,
-  assertMyProxyDnsBeforeChinaMax,
   assertMyProxyQuicBeforeExempt,
   assertRejectBeforeClashMode,
 } from "./lib/contracts.ts";
@@ -222,12 +221,8 @@ describe("共享顺序契约（路由器侧）", () => {
     assertMyDirectAndProxyBeforeServices(rules, router.outbounds);
   });
 
-  test("MyProxy 的 QUIC 拒绝先于国内豁免（ADR-0011）", () => {
+  test("MyProxy 的 QUIC 拒绝先于国内豁免", () => {
     assertMyProxyQuicBeforeExempt(rules);
-  });
-
-  test("MyProxy-dns 先于 ChinaMax-dns（ADR-0011）", () => {
-    assertMyProxyDnsBeforeChinaMax(router.dns.rules);
   });
 });
 

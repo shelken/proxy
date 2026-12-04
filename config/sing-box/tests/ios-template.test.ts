@@ -6,7 +6,6 @@ import {
   asArray,
   assertAllRuleSetsDeclared,
   assertMyDirectAndProxyBeforeServices,
-  assertMyProxyDnsBeforeChinaMax,
   assertMyProxyQuicBeforeExempt,
   assertRejectBeforeClashMode,
 } from "./lib/contracts.ts";
@@ -143,12 +142,8 @@ describe("共享顺序契约（iOS 侧）", () => {
     assertMyDirectAndProxyBeforeServices(rules, ios.outbounds);
   });
 
-  test("MyProxy 的 QUIC 拒绝先于国内豁免（ADR-0011）", () => {
+  test("MyProxy 的 QUIC 拒绝先于国内豁免", () => {
     assertMyProxyQuicBeforeExempt(rules);
-  });
-
-  test("MyProxy-dns 先于 ChinaMax-dns（ADR-0011）", () => {
-    assertMyProxyDnsBeforeChinaMax(ios.dns.rules);
   });
 });
 
@@ -211,17 +206,6 @@ describe("变异验证：断言能拦住坏情况", () => {
     const exemptIdx = r.findIndex((x: any) => x.network === "udp" && x.outbound === "direct");
     r.splice(exemptIdx + 1, 0, moved);
     expect(() => assertMyProxyQuicBeforeExempt(r)).toThrow();
-  });
-
-  test("MyProxy-dns 移到 ChinaMax-dns 之后 → assertMyProxyDnsBeforeChinaMax 必须失败", () => {
-    const bad = clone(ios);
-    const d = bad.dns.rules;
-    const idx = d.findIndex((x: any) => asArray(x.rule_set).includes("MyProxy-dns"));
-    const chinaIdx = d.findIndex((x: any) => asArray(x.rule_set).includes("ChinaMax-dns"));
-    if (idx < 0 || chinaIdx < 0) return; // 伴生不在当前设置里，无可移动的坏例
-    const [moved] = d.splice(idx, 1);
-    d.splice(chinaIdx + 1, 0, moved);
-    expect(() => assertMyProxyDnsBeforeChinaMax(d)).toThrow();
   });
 
   test("路由 preferred_by 改成不存在的 tag → assertPreferredByTsEp 必须失败（防 postmortem-014 恒真坑）", () => {

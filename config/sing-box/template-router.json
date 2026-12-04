@@ -62,18 +62,6 @@
           "A",
           "AAAA"
         ],
-        "rule_set": "MyProxy-dns",
-        "server": "dns-fakeip"
-      },
-      {
-        "rule_set": "ChinaMax-dns",
-        "server": "dns-direct-cn"
-      },
-      {
-        "query_type": [
-          "A",
-          "AAAA"
-        ],
         "server": "dns-fakeip"
       }
     ],
@@ -666,18 +654,6 @@
         "type": "remote",
         "tag": "MyDirect-dns",
         "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/MyDirect-dns.srs",
-        "update_interval": "24h0m0s"
-      },
-      {
-        "type": "remote",
-        "tag": "MyProxy-dns",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/MyProxy-dns.srs",
-        "update_interval": "24h0m0s"
-      },
-      {
-        "type": "remote",
-        "tag": "ChinaMax-dns",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/ChinaMax-dns.srs",
         "update_interval": "24h0m0s"
       },
       {
