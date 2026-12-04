@@ -16,7 +16,7 @@
 1. 拦截类规则（`Advertising` / `Hijacking` / `MyReject` / `Privacy`）排在 `clash_mode` 与全部服务分流规则之前
 2. `clash_mode` 的两条规则排在拦截之后
 3. 按域名关键词分流的规则集不再排在拦截之前；`torrent` 的域名关键词整体删除（见 ADR-0009）
-4. QUIC 守卫（UDP 443/80）排在拦截之后、`clash_mode` 之前。守卫含两条：先给国内直连豁免（命中 `ChinaMax` / `Lan` / `cftunnel` / `geoip-cn` 的走 `direct`），再兜底 `reject`，并置 `no_drop: true`
+4. QUIC 守卫（UDP 443/80）排在拦截之后、`clash_mode` 之前。守卫含三条：先给国内直连豁免（`ChinaMax` / `cftunnel` / `geoip-cn` 走 `direct-cn`，`Lan` 走 `direct`），再兜底 `reject`，并置 `no_drop: true`
 5. 顺序契约固化为 `template.test.ts` 与 `tests/lib/contracts.ts` 断言：全部 `reject` 规则必须早于首条 `clash_mode` 规则；QUIC 豁免规则必须早于其 `reject`；路由规则不含 `action: resolve`
 6. 接受 QUIC 拒绝先于 `clash_mode` 的行为变化：`direct` 与 `global` 两个模式下境外 QUIC 均被拒（旧序中 `clash_mode: direct` 在前，该模式 QUIC 全放行）
 

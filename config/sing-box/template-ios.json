@@ -147,7 +147,11 @@
   "outbounds": [
     {
       "type": "direct",
-      "tag": "direct",
+      "tag": "direct"
+    },
+    {
+      "type": "direct",
+      "tag": "direct-cn",
       "domain_resolver": "dns-direct-cn"
     },
     {
@@ -523,10 +527,18 @@
         ],
         "rule_set": [
           "ChinaMax",
-          "Lan",
           "cftunnel",
           "geoip-cn"
         ],
+        "outbound": "direct-cn"
+      },
+      {
+        "network": "udp",
+        "port": [
+          443,
+          80
+        ],
+        "rule_set": "Lan",
         "outbound": "direct"
       },
       {
@@ -628,11 +640,11 @@
       },
       {
         "rule_set": "MyCatchAll",
-        "outbound": "direct"
+        "outbound": "direct-cn"
       },
       {
         "rule_set": "ChinaMax",
-        "outbound": "direct"
+        "outbound": "direct-cn"
       },
       {
         "rule_set": "Lan",
@@ -640,11 +652,11 @@
       },
       {
         "rule_set": "cftunnel",
-        "outbound": "direct"
+        "outbound": "direct-cn"
       },
       {
         "rule_set": "geoip-cn",
-        "outbound": "direct"
+        "outbound": "direct-cn"
       },
       {
         "rule_set": "Facebook",

@@ -1,6 +1,3 @@
 rules:
   - domain_suffix:
       - cn
-      - lan
-      - local
-      - home.arpa

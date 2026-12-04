@@ -106,13 +106,15 @@ describe("默认设置：生成结构", () => {
 });
 
 describe("默认直连链：去向名展开", () => {
-  const directSet = (settings: Settings) => {
-    // 借一条测试用规则观察 rule_set: ["direct"] 沿去向链的展开结果，不依赖生产 shared.yaml 是否含该规则
-    const probe = { rule_set: ["direct"], invert: true, action: "resolve", server: "dns-proxy" };
+  const chainSet = (settings: Settings, tag: string) => {
+    // 借一条测试用规则观察 rule_set: [tag] 沿去向链的展开结果，不依赖生产 shared.yaml 是否含该规则
+    const probe = { rule_set: [tag], invert: true, action: "resolve", server: "dns-proxy" };
     const cfg = assemble(settings, { ...shared, "route-policy": [...(shared["route-policy"] as any[]), probe] } as any, platforms.mac);
     const rule = cfg.route.rules.find((r: any) => r.action === "resolve");
     return new Set(rule.rule_set ?? []);
   };
+  const directSet = (settings: Settings) =>
+    new Set([...chainSet(settings, "direct"), ...chainSet(settings, "direct-cn")]);
 
   test("默认包含直接直连、默认直连分组与 shared 默认直连出站", () => {
     const set = directSet(defaults);

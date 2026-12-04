@@ -64,7 +64,9 @@ export const assertCatchAllAfterServices = (
   for (const generic of ["direct", "proxy", "selfhost", "torrent", "download", "ts-ep"])
     serviceOutbounds.delete(generic);
   const catchAll = rules.findIndex(
-    (r) => r.outbound === "direct" && asArray(r.rule_set).includes("MyCatchAll"),
+    (r) =>
+      (r.outbound === "direct" || r.outbound === "direct-cn") &&
+      asArray(r.rule_set).includes("MyCatchAll"),
   );
   if (catchAll < 0) return;
   rules.forEach((r, i) => {

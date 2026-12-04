@@ -109,6 +109,7 @@ rules:
       - "kis.v2.scr.kaspersky-labs.com"
       - "lan"
       - "leike.cc"
+      - "local"
       - "localhost.ptlogin2.qq.com"
       - "localhost.sec.qq.com"
       - "my.router"

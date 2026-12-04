@@ -42,7 +42,8 @@ experimental:
 
 # 内部出站：DNS 与规则集下载使用，客户端面板不显示。面板显示的分组在 settings.yaml 的 groups
 outbounds:
-  - { type: direct, tag: direct, domain_resolver: dns-direct-cn }
+  - { type: direct, tag: direct }
+  - { type: direct, tag: direct-cn, domain_resolver: dns-direct-cn }
   - type: urltest
     tag: dns-auto
     outbounds: ["(?i)(vps|hy2|selfhost)", "(?i)(港|HK|Hong)", "(?i)(日本|川日|东京|大阪|泉日|埼玉|沪日|深日|JP|Japan)", "(?i)(新加坡|坡|狮城|SG|Singapore)"]
@@ -76,7 +77,8 @@ route-policy:
   - { ip_is_private: true, action: route, outbound: direct }
   - { rule_set: [reject], action: reject }
   - { network: udp, port: [443, 80], rule_set: [MyProxy], action: reject, no_drop: true }
-  - { network: udp, port: [443, 80], rule_set: [ChinaMax, Lan, cftunnel, geoip-cn], action: route, outbound: direct }
+  - { network: udp, port: [443, 80], rule_set: [ChinaMax, cftunnel, geoip-cn], action: route, outbound: direct-cn }
+  - { network: udp, port: [443, 80], rule_set: [Lan], action: route, outbound: direct }
   - { network: udp, port: [443, 80], action: reject, no_drop: true }
   - { clash_mode: direct, action: route, outbound: direct }
   - { clash_mode: global, action: route, outbound: proxy }

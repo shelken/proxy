@@ -72,8 +72,8 @@ describe("template.json structural verification", () => {
     const quicRules = rules.filter(
       (r) => r.network === "udp" && asArray(r.port).includes(443),
     );
-    // 两条成套：先给国内直连放行，再兜底 reject。单留 reject 会让国内 CDN 的
-    // HTTP/3 无差别降级；只放行不 reject 则代理侧 QUIC 打进承载差的机场 UDP。
+    // 成套：先给国内直连放行（公网清单走 direct-cn，内网走 direct），再兜底 reject。
+    // 单留 reject 会让国内 CDN 的 HTTP/3 无差别降级；只放行不 reject 则代理侧 QUIC 打进承载差的机场 UDP。
     const exempt = quicRules.find((r) => r.outbound === "direct");
     const reject = quicRules.find(
       (r) => r.action === "reject" && r.rule_set === undefined,
@@ -181,23 +181,21 @@ describe("template.json structural verification", () => {
     }
   });
 
-  test("拨号解析：direct 走阿里 DoH，其余出站用系统 DNS", () => {
-    // 拨号解析不走 dns.rules，只认 default_domain_resolver / 出站 domain_resolver。
-    // 内网名在 DNS 规则阶段已拿到真实 IP，拨号阶段只剩公网直连域名，
-    // 这些走阿里 DoH（#185：防明文 53 劫持，20ms vs 45ms）。
+  test("拨号解析：公网直连走阿里 DoH，内网名跟系统 DNS", () => {
+    // mixed-in 的 CONNECT 直接带域名，不走 dns.rules；内网名必须留给 dns-lan，
+    // 否则 direct 出站会把 nas.lan 发给阿里 DoH。公网直连清单用 direct-cn。
     expect(resolverServer(template.route?.default_domain_resolver)).toBe("dns-lan");
+    const directCn = (template.outbounds ?? []).find(
+      (o: Record<string, unknown>) => o.tag === "direct-cn",
+    );
+    expect(resolverServer(directCn?.domain_resolver)).toBe("dns-direct-cn");
     const direct = (template.outbounds ?? []).find(
       (o: Record<string, unknown>) => o.tag === "direct",
     );
-    expect(resolverServer(direct?.domain_resolver)).toBe("dns-direct-cn");
+    expect(direct?.domain_resolver).toBeUndefined();
     // 指向的 server 必须在 dns.servers 里真实存在，否则内核启动 FATAL
     const tags = (template.dns?.servers ?? []).map((s) => s.tag);
-    for (const tag of [
-      resolverServer(template.route.default_domain_resolver),
-      resolverServer(direct?.domain_resolver),
-    ]) {
-      expect(tags).toContain(tag);
-    }
+    expect(tags).toContain("dns-direct-cn");
   });
 
   test("TUN 网段与排除段、FakeIP 池三方互斥", () => {

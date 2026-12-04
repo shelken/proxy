@@ -17,12 +17,12 @@ DNS 层不再按路由清单决定给真实 IP 还是 FakeIP：只有本地解�
 1. DNS 层只回答「能不能解析、要不要本地新鲜」，不回答「走哪里」。给真实 IP 的只有四类：`reject` 清单、`predefined`（local / 内网静态应答）、`PTR`、需要控制缓存新鲜度的名字（LAN、DDNS、自建域名）。其余 A/AAAA 一律 `dns-fakeip`；其余类型走代理侧加密 DNS。`clash_mode: direct` 是用户显式切换，保留为模式例外
 2. 路由层排序按具体程度：具体域名与窄后缀规则先于 TLD 级与地区级兜底（`cn`、`ChinaMax`、`geoip-cn`、`Lan`）。ADR-0007 的「自有清单优先」只适用于具体条目，不适用于清单里的宽泛后缀
 3. DNS 层的本地解析清单与路由层的直连清单分开维护。不再把整份路由清单派生成 DNS 伴生；需要本地解析的名字单独声明，部署域数据留在平台文件里（ADR-0014）
-4. 直连拨号只剩公网域名需要解析，由 `direct` 出站的 `domain_resolver: dns-direct-cn`（阿里 DoH）负责；`route.default_domain_resolver` 仍指向 `dns-lan`，给其余出站兜底
+4. 直连拆成两个出站：`direct` 跟随 `route.default_domain_resolver`（`dns-lan`），承接内网名、私网 IP 与 direct 模式；`direct-cn` 设 `domain_resolver: dns-direct-cn`（阿里 DoH），承接 `ChinaMax` / `cftunnel` / `geoip-cn` / `MyCatchAll`。mixed-in 的 CONNECT 直接带域名，内网名必须留给 `dns-lan`
 
 ## Consequences
 
 - `dimagent.cn` 等「代理清单里的 .cn 域名」拿 FakeIP，路由按域名命中具体服务规则，节点解析
-- 普通国内域名（`taobao.com`）也拿 FakeIP，直连时由 `direct` 出站的 `domain_resolver`（`dns-direct-cn`，阿里 DoH）解析真实 IP。多一次拨号解析，命中缓存，成本很小
-- DDNS / LAN 保留真实 IP 与 `disable_optimistic_cache`，缓存新鲜度不变；`lan` 补进 `Lan-dns`，`.lan` 在查询阶段就拿真实 IP，拨号阶段不会把内网名交给 DoH
+- 普通国内域名（`taobao.com`）也拿 FakeIP，直连时由 `direct-cn` 出站的 `domain_resolver`（`dns-direct-cn`，阿里 DoH）解析真实 IP。多一次拨号解析，命中缓存，成本很小
+- DDNS / LAN 保留真实 IP 与 `disable_optimistic_cache`，缓存新鲜度不变；`lan` / `local` 补进 `Lan-dns`，内网名在查询阶段或 `direct` 出站拿真实 IP，不会交给 DoH
 - `dns-direct-cn` 不再做查询期分流，改由 `direct` 出站消费；#185 的防明文 53 劫持与低延迟收益保留
 - 回滚：恢复 `shared.yaml` 的 `MyDirect-dns` 规则与 `MyDirect` 的原有排序；移除 `direct` 出站的 `domain_resolver` 与 `Lan.yaml` 的 `lan`
