@@ -24,6 +24,7 @@ on:
       - "config/sing-box/tests/**"
       - "scripts/build-config.ts"
       - "scripts/build-config.test.ts"
+      - "scripts/check-deprecated.ts"
       - "scripts/fixtures/**"
       - "scripts/settings.ts"
       - "scripts/merge-variant-fixture.sh"
@@ -118,6 +119,12 @@ jobs:
         env:
           SING_BOX: sing-box
         run: bun scripts/build-config.ts --check
+
+      # 校验三份底模（含 router 的 Linux 专属项）无致命错误与废弃字段 WARN，口径与 just check-deprecated 一致
+      - name: check deprecated sing-box syntax
+        env:
+          SING_BOX: sing-box
+        run: bun scripts/check-deprecated.ts
 
       # 结构测试：本地 just check-template 只跑这几个 .test.ts，CI 同语义。
       # kernel-routing.test.js 需要真实 tun0 设备，只能在 Linux 沙箱容器跑。

@@ -157,8 +157,13 @@ export async function mergeTo(target: string, shared: Shared, platform: Doc, set
   const dir = await mkdtemp(join(tmpdir(), "sing-box-input-"));
   try {
     await writeFile(join(dir, "00-template.json"), JSON.stringify(assemble(settings, shared, platform), null, 2) + "\n");
-    const proc = Bun.spawnSync([...singBoxCommand(), "merge", target, "-C", dir], { stdio: ["ignore", "ignore", "pipe"] });
-    if (proc.exitCode !== 0) throw new Error(`sing-box merge 失败: exit ${proc.exitCode}\n${proc.stderr}`);
+    const proc = Bun.spawn([...singBoxCommand(), "merge", target, "-C", dir], {
+      stdin: "ignore",
+      stdout: "ignore",
+      stderr: "pipe",
+    });
+    const [exitCode, stderr] = await Promise.all([proc.exited, new Response(proc.stderr).text()]);
+    if (exitCode !== 0) throw new Error(`sing-box merge 失败: exit ${exitCode}\n${stderr}`);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -180,25 +185,32 @@ if (import.meta.main) {
   const shared = loadShared();
   const settings = loadSettings(shared);
   const check = Bun.argv.includes("--check");
-  let failed = false;
 
-  for (const role of Object.keys(OUTPUTS) as Role[]) {
-    const platform = await readPlatform(role);
-    const work = await mkdtemp(join(tmpdir(), "sing-box-build-"));
-    const target = check ? join(work, "template.json") : join(CONFIG, OUTPUTS[role]);
-    try {
-      await mergeTo(target, shared, platform, settings);
-      if (!check) {
-        console.log(`${OUTPUTS[role]}: 已生成`);
-        continue;
+  const results = await Promise.all(
+    (Object.keys(OUTPUTS) as Role[]).map(async (role) => {
+      const platform = await readPlatform(role);
+      const work = await mkdtemp(join(tmpdir(), "sing-box-build-"));
+      const target = check ? join(work, "template.json") : join(CONFIG, OUTPUTS[role]);
+      try {
+        await mergeTo(target, shared, platform, settings);
+        if (!check) return { role, failed: false, line: `${OUTPUTS[role]}: 已生成` };
+        const diff = firstDiff(await Bun.file(target).bytes(), await Bun.file(join(CONFIG, OUTPUTS[role])).bytes());
+        return diff
+          ? { role, failed: true, line: `${OUTPUTS[role]}: 与重算结果不一致 — ${diff}` }
+          : { role, failed: false, line: `${OUTPUTS[role]}: OK` };
+      } finally {
+        await rm(work, { recursive: true, force: true });
       }
-      const diff = firstDiff(await Bun.file(target).bytes(), await Bun.file(join(CONFIG, OUTPUTS[role])).bytes());
-      if (diff) {
-        failed = true;
-        console.error(`${OUTPUTS[role]}: 与重算结果不一致 — ${diff}`);
-      } else console.log(`${OUTPUTS[role]}: OK`);
-    } finally {
-      await rm(work, { recursive: true, force: true });
+    }),
+  );
+
+  let failed = false;
+  for (const r of results) {
+    if (r.failed) {
+      failed = true;
+      console.error(r.line);
+    } else {
+      console.log(r.line);
     }
   }
   if (failed) process.exit(1);
