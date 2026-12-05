@@ -18,6 +18,7 @@ inbounds:
       - 224.0.0.0/4
       - 255.255.255.255/32
       - fe80::/10
+    route_exclude_address_set: [geoip-cn]
   - { type: mixed, tag: mixed-in, listen: 127.0.0.1, listen_port: 2080 }
   - { type: direct, tag: dns-in, listen: "::", listen_port: 53 }
 
@@ -26,6 +27,7 @@ dns:
   servers:
     - { $include: dns-servers }
   rules:
+    - { domain_suffix: [ip.zstaticcdn.com], server: dns-direct-cn }
     - { $include: dns-rules }
 
 http_clients:

@@ -96,6 +96,29 @@ describe("template-router.json 结构契约（ADR-0012）", () => {
     );
   });
 
+  test("tun 排除国内真实 IP 集合：直连与测速在内核层绕过本地握手（ADR-0018）", () => {
+    const tun = router.inbounds.find((i: any) => i.type === "tun");
+    const excluded = asArray<string>(tun.route_exclude_address_set);
+    expect(excluded).toContain("geoip-cn");
+    const declared = new Set(router.route.rule_set.map((r: any) => r.tag));
+    for (const tag of excluded) {
+      expect(declared.has(tag)).toBe(true);
+    }
+  });
+
+  test("测速域名在 FakeIP 之前走国内 DoH 返回真实 IP（ADR-0018）", () => {
+    const probeIdx = router.dns.rules.findIndex(
+      (r: any) =>
+        asArray<string>(r.domain_suffix).includes("ip.zstaticcdn.com") &&
+        r.server === "dns-direct-cn",
+    );
+    const fakeipIdx = router.dns.rules.findIndex(
+      (r: any) => r.server === "dns-fakeip",
+    );
+    expect(probeIdx).toBeGreaterThanOrEqual(0);
+    expect(fakeipIdx).toBeGreaterThan(probeIdx);
+  });
+
   test("dns-in 在 53 端口对局域网监听，并在 sniff 之前劫持", () => {
     const dnsIn = router.inbounds.find((i: any) => i.tag === "dns-in");
     expect(dnsIn.type).toBe("direct");

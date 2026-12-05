@@ -6,7 +6,7 @@
 
 | 位置              | Mac                                                              | 路由器                                                                              |
 | :---------------- | :--------------------------------------------------------------- | :---------------------------------------------------------------------------------- |
-| tun               | `auto_route`                                                     | `auto_route` + `auto_redirect`（nftables 接管转发流量，白名单的 `bypass` 依赖它）   |
+| tun               | `auto_route`                                                     | `auto_route` + `auto_redirect` + `route_exclude_address_set: [geoip-cn]`（nftables 接管转发流量，白名单的 `bypass` 与国内真实 IP 内核直通依赖它，见 [ADR-0018](../adr/0018-router-bypass-geoip-cn-and-probe-dns.md)） |
 | tun 的 `dns_mode` | `hijack`                                                         | `native`，53 端口改由路由规则接管，见下文的规则次序                                 |
 | DNS 入口          | 只靠 tun 劫持                                                    | 另有 `dns-in`，监听 53 端口，供把 DNS 指向旁路由的设备使用                          |
 | 本网解析器        | `dns-lan`（`type: local`，来自 `platforms/mac.yaml`） | 路由器模板没有这份能力，定义与地址由 overlay 提供                                   |
