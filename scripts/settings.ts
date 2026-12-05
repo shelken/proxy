@@ -47,9 +47,31 @@ export function artifactName(tag: string): string {
   return tag.replace(/[^\p{L}\p{N}._-]+/gu, "_").replace(/^_+|_+$/g, "") || "rule";
 }
 
-/** sing-box 命令：SING_BOX 覆盖，缺省走 mise；底模 merge 与规则 compile 共用。 */
-export const singBoxCommand = (env = process.env.SING_BOX) =>
-  (env ?? "mise exec -- sing-box").split(/\s+/);
+let cachedSingBoxCommand: string[] | undefined;
+
+/** sing-box 命令：SING_BOX 覆盖，缺省一次性解析 mise 安装路径，避免反复触发 mise exec 开销。 */
+export function singBoxCommand(env = process.env.SING_BOX): string[] {
+  if (env) return env.trim().split(/\s+/);
+  if (cachedSingBoxCommand) return cachedSingBoxCommand;
+
+  const fromPath = Bun.which("sing-box");
+  if (fromPath && fromPath.includes("/mise/installs/")) {
+    cachedSingBoxCommand = [fromPath];
+    return cachedSingBoxCommand;
+  }
+  const mise = Bun.spawnSync(["mise", "which", "sing-box"], {
+    cwd: resolve(import.meta.dir, ".."),
+    stdout: "pipe",
+    stderr: "ignore",
+  });
+  const resolved = mise.exitCode === 0 ? mise.stdout.toString().trim() : "";
+  cachedSingBoxCommand = resolved
+    ? [resolved]
+    : fromPath
+      ? [fromPath]
+      : ["mise", "exec", "--", "sing-box"];
+  return cachedSingBoxCommand;
+}
 
 const GEO_SOURCE = /^(geosite|geoip):([a-z0-9_-]+)$/;
 

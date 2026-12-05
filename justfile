@@ -38,8 +38,9 @@ test-loop:
 test-dns name="":
     @bun run scripts/sandbox.ts exec -- bun --no-env-file test /repo/config/sing-box/tests/dns-behavior.test.js --test-name-pattern '{{name}}'
 
-# 内核命令：优先用环境变量 SING_BOX，缺省走 mise exec -- sing-box
-sing_box_cmd := env_var_or_default("SING_BOX", "mise exec -- sing-box")
+# 内核命令：优先用环境变量 SING_BOX，缺省一次性解析 mise 安装路径，避免子进程反复启动 mise exec
+sing_box_cmd := env_var_or_default("SING_BOX", `p=$(command -v sing-box 2>/dev/null || true); case "$p" in */mise/installs/*) printf '%s' "$p" ;; *) mise which sing-box 2>/dev/null || printf '%s' "${p:-mise exec -- sing-box}" ;; esac`)
+export SING_BOX := sing_box_cmd
 
 
 # --- 生产底模装配与校验 ---
@@ -88,36 +89,10 @@ check-singbox:
     {{sing_box_cmd}} check -D "$work" -c "$work/template-mac.json"
 
 # 废弃写法检查：内核对废弃字段只报 WARN 不失败，这里把 WARN 升级为失败。
-# 三份产物都是完整配置，经 merge-variant-fixture.sh 补齐变体 overlay 与策略组占位出站后 check；
-# 产物与源码（settings.yaml + shared.yaml + platforms/）的一致性由 just template-check 保证。
+# 三份产物补齐变体 overlay 与策略组占位出站后 check；macOS 遇 Linux 专属项直接跳过，
+# 由 CI（ubuntu）原生覆盖；本地需手动校验 Linux 专属项时运行 just kernel-check-linux router。
 check-deprecated:
-    #!/usr/bin/env bash
-    set -uo pipefail
-    # -D 把内核工作目录放到临时目录，Tailscale 状态目录等相对路径不落进仓库
-    work="$(mktemp -d "${TMPDIR:-/tmp}/sing-box-deprecated.XXXXXX")"
-    trap 'rm -rf "$work"' EXIT
-    SING_BOX="{{sing_box_cmd}}" scripts/merge-variant-fixture.sh mac "$work/template-mac.json" >/dev/null
-    SING_BOX="{{sing_box_cmd}}" scripts/merge-variant-fixture.sh ios "$work/template-ios.json" >/dev/null
-    SING_BOX="{{sing_box_cmd}}" scripts/merge-variant-fixture.sh router "$work/template-router.json" >/dev/null
-    for target in "-c $work/template-mac.json" "-c $work/template-ios.json" "-c $work/template-router.json"; do
-        out=$({{sing_box_cmd}} check -D "$work" $target 2>&1)
-        rc=$?
-        # macOS 宿主校验不了底模里的 Linux 专属项，转无网络 Linux 容器用同版本内核对同一份底模校验
-        if [ "$rc" -ne 0 ] && [ "$(uname -s)" != "Linux" ] && printf '%s\n' "$out" | grep -q "only supported on Linux"; then
-            variant=$(printf '%s\n' "${target#* }" | sed -n 's|.*/template-\([a-z]*\)\.json$|\1|p')
-            if [ -n "$variant" ]; then
-                echo "⚠️  宿主内核不支持 ${target#* } 的 Linux 专属项，转 Linux 容器校验"
-                out=$(just kernel-check-linux "$variant" 2>&1)
-                rc=$?
-            fi
-        fi
-        printf '%s\n' "$out"
-        [ "$rc" -eq 0 ] || exit "$rc"
-        if printf '%s\n' "$out" | grep -qi deprecated; then
-            echo "❌ ${target#* } 存在废弃写法（见上方 WARN）"
-            exit 1
-        fi
-    done
+    bun scripts/check-deprecated.ts
 
 
 # --- 规则产物 ---
@@ -139,16 +114,20 @@ check-rust-fast:
 check-rust-test:
     cargo test --workspace --locked
 
-# sing-box 底模：settings.yaml + shared.yaml + platforms/ 与三份 template 一致 + 结构 check + 废弃写法 + 模板测试
-check-template:
-    @just template-check
-    @just check-singbox
-    @just check-deprecated
-    SING_BOX=$(mise which sing-box 2>/dev/null || which sing-box) bun test config/sing-box/tests/template.test.ts config/sing-box/tests/ios-template.test.ts config/sing-box/tests/router-template.test.ts
+# sing-box 底模：settings.yaml + shared.yaml + platforms/ 与三份 template 一致 + 三端内核与废弃写法检查 + 模板测试
+check-template: template-check check-deprecated
+    bun test config/sing-box/tests/template.test.ts config/sing-box/tests/ios-template.test.ts config/sing-box/tests/router-template.test.ts
 
-# 生成器与规则编译器单元测试：settings 校验、装配契约、AST 与三端发射
-check-rules:
-    bun test scripts/build-config.test.ts scripts/rules-compile.test.ts
+# 规则编译器单测（custom/*.yaml 与三端发射）
+check-rules-compile:
+    bun test scripts/rules-compile.test.ts
+
+# 底模生成器单测（settings 校验、装配契约与三平台门禁）
+check-build-config:
+    bun test scripts/build-config.test.ts
+
+# 生成器与规则编译器单元测试（合集）
+check-rules: check-rules-compile check-build-config
 
 # 全量检查（手动跑 / CI 同口径）
 verify: check-rust-fast check-rust-test check-template check-rules

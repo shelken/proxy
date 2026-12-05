@@ -24,7 +24,7 @@ repos:
         name: sing-box 底模检查
         entry: just check-template
         language: system
-        files: ^(config/sing-box/|scripts/(build-config|settings)\.ts$|scripts/merge-variant-fixture\.sh$)
+        files: ^(config/sing-box/|scripts/(build-config|check-deprecated|settings)\.ts$|scripts/merge-variant-fixture\.sh$)
         pass_filenames: false
       - id: check-justfile
         name: justfile 废弃写法检查
@@ -32,10 +32,17 @@ repos:
         language: system
         files: ^justfile$
         pass_filenames: false
-      # 生成器与规则编译器的单元测试（settings 校验、AST、三端发射）
-      - id: check-rules
-        name: 规则生成与编译单测
-        entry: just check-rules
+      # 规则编译器单测（AST 与三端发射，仅依赖 custom/*.yaml 与编译器代码）
+      - id: check-rules-compile
+        name: 规则编译单测
+        entry: just check-rules-compile
         language: system
-        files: ^(config/rules/|config/sing-box/settings\.yaml$|scripts/fixtures/|scripts/(rules-compile|build-config|settings)(\.test)?\.ts$)
+        files: ^(config/rules/|scripts/(rules-compile(\.test)?|settings)\.ts$)
+        pass_filenames: false
+      # 底模生成器单测（settings 校验、夹具装配与三平台门禁，不依赖真实 settings.yaml）
+      - id: check-build-config
+        name: 底模生成器单测
+        entry: just check-build-config
+        language: system
+        files: ^(scripts/fixtures/|scripts/(build-config|settings)(\.test)?\.ts$|config/sing-box/(shared\.yaml|platforms/|tests/lib/contracts\.ts))
         pass_filenames: false

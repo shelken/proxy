@@ -72,9 +72,18 @@ const policy = (settings: Settings, role: Role = "mac") => {
 
 /** 解析宿主 sing-box 可执行文件，供真实门禁子进程使用。 */
 function hostSingBox(): string {
-  if (process.env.SING_BOX && existsSync(process.env.SING_BOX)) return process.env.SING_BOX;
-  const p = Bun.spawnSync(["mise", "which", "sing-box"], { cwd: resolve(import.meta.dir, "..") });
-  return p.stdout.toString().trim();
+  const cmd = singBoxCommand();
+  return cmd.length === 1 && existsSync(cmd[0]) ? cmd[0] : "";
+}
+
+async function runAsync(cmd: string[], cwd: string, env: Record<string, string | undefined>) {
+  const proc = Bun.spawn(cmd, { cwd, env, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+  const [exitCode, stdout, stderr] = await Promise.all([
+    proc.exited,
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+  ]);
+  return { exitCode, stdout, stderr };
 }
 
 describe("默认设置：生成结构", () => {
@@ -231,8 +240,8 @@ describe("骨架与 settings 的关系", () => {
   });
 
   test("三个平台的骨架共享同一组顺序契约", async () => {
-    for (const role of ["mac", "ios", "router"] as const) {
-      const cfg = await merged(defaults, role);
+    const configs = await Promise.all((["mac", "ios", "router"] as const).map((role) => merged(defaults, role)));
+    for (const cfg of configs) {
       assertRejectBeforeClashMode(cfg.route.rules);
       assertMyDirectAndProxyBeforeServices(cfg.route.rules, cfg.outbounds);
       assertQuicBlocked(cfg.route.rules);
@@ -344,8 +353,8 @@ describe("改真实 settings → 重建三端 → 完整门禁", () => {
       d.rules.push({ name: "A B", source: localSource, to: "proxy" });
     });
     const settings = loadSettings(shared, path);
-    for (const role of ["mac", "ios", "router"] as const) {
-      const cfg = await merged(settings, role);
+    const configs = await Promise.all((["mac", "ios", "router"] as const).map((role) => merged(settings, role)));
+    for (const cfg of configs) {
       assertAllRuleSetsDeclared(cfg.route);
       assertRejectBeforeClashMode(cfg.route.rules);
       assertMyDirectAndProxyBeforeServices(cfg.route.rules, cfg.outbounds);
@@ -355,26 +364,14 @@ describe("改真实 settings → 重建三端 → 完整门禁", () => {
     }
   });
 
-  test("真实 CLI 重建 + 完整三平台门禁（增删改不依赖 YAML 排版）", () => {
+  test("真实 CLI 重建 + 完整三平台门禁（增删改不依赖 YAML 排版）", async () => {
     const sb = hostSingBox();
     if (!sb) {
       console.warn("SKIP: 宿主找不到 sing-box，无法跑真实门禁");
       return;
     }
     const repo = resolve(import.meta.dir, "..");
-    const root = tempDir("gate-");
-    mkdirSync(join(root, "config"), { recursive: true });
-    mkdirSync(join(root, "scripts"), { recursive: true });
-    for (const rel of ["config/sing-box", "config/rules"]) {
-      const r = Bun.spawnSync(["cp", "-R", join(repo, rel), join(root, rel)]);
-      if (r.exitCode !== 0) throw new Error(`复制 ${rel} 失败`);
-    }
-    for (const file of ["settings.ts", "build-config.ts"]) {
-      const r = Bun.spawnSync(["cp", join(repo, "scripts", file), join(root, "scripts", file)]);
-      if (r.exitCode !== 0) throw new Error(`复制 ${file} 失败`);
-    }
     const env = { ...process.env, SING_BOX: sb };
-    const settingsPath = join(root, "config/sing-box/settings.yaml");
     const original = Bun.YAML.parse(settingsFile) as any;
     for (const rule of original.rules) {
       if (rule.source.startsWith(".")) rule.source = resolve(FIXTURES, rule.source);
@@ -391,21 +388,39 @@ describe("改真实 settings → 重建三端 → 完整门禁", () => {
       ["追加本地 A B", (doc) => { doc.rules.push({ name: "A B", source: localSource, to: "reject" }); }],
       ["追加中文名", (doc) => { doc.rules.push({ name: "小米追踪", source: localSource, to: "proxy" }); }],
     ];
-    for (const [name, mutate] of cases) {
+
+    const runCase = async ([name, mutate]: [string, (doc: any) => void]) => {
+      const root = tempDir("gate-");
+      mkdirSync(join(root, "config"), { recursive: true });
+      mkdirSync(join(root, "scripts"), { recursive: true });
+      for (const rel of ["config/sing-box", "config/rules"]) {
+        const r = await runAsync(["cp", "-R", join(repo, rel), join(root, rel)], repo, env);
+        if (r.exitCode !== 0) throw new Error(`复制 ${rel} 失败`);
+      }
+      for (const file of ["settings.ts", "build-config.ts"]) {
+        const r = await runAsync(["cp", join(repo, "scripts", file), join(root, "scripts", file)], repo, env);
+        if (r.exitCode !== 0) throw new Error(`复制 ${file} 失败`);
+      }
       const doc = structuredClone(original);
       mutate(doc);
       expect(doc, `${name} 必须实际改变设置`).not.toEqual(original);
-      writeFileSync(settingsPath, Bun.YAML.stringify(doc));
-      const build = Bun.spawnSync([process.execPath, "run", "scripts/build-config.ts"], { cwd: root, env });
+      writeFileSync(join(root, "config/sing-box/settings.yaml"), Bun.YAML.stringify(doc));
+      const build = await runAsync([process.execPath, "run", "scripts/build-config.ts"], root, env);
       expect(build.exitCode, `${name} build:\n${build.stdout}${build.stderr}`).toBe(0);
-      const gate = Bun.spawnSync([
+      const gate = await runAsync([
         process.execPath, "test",
         "config/sing-box/tests/template.test.ts",
         "config/sing-box/tests/ios-template.test.ts",
         "config/sing-box/tests/router-template.test.ts",
-      ], { cwd: root, env });
+      ], root, env);
       expect(gate.exitCode, `${name} gate:\n${gate.stdout}${gate.stderr}`).toBe(0);
-    }
+    };
+
+    const queue = [...cases];
+    const workers = Array.from({ length: Math.min(5, queue.length) }, async () => {
+      while (queue.length > 0) await runCase(queue.shift()!);
+    });
+    await Promise.all(workers);
   }, 60000);
 });
 
