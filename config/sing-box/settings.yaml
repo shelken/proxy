@@ -32,7 +32,7 @@ groups:
     options: [openai, selfhost, proxy, "(?i)(日本|川日|东京|大阪|JP|Japan)"]
     default: openai
   openai:
-    options: [selfhost, proxy, "(?i)(港|日本|台湾|GPT|美)"]
+    options: [selfhost, proxy, "(?i)(港|日本|台湾|GPT|美|JP)"]
     default: selfhost
   anthropic:
     options: [openai, selfhost, "(?i)(新加坡|坡|狮城|SG|Singapore|日本|川日|东京|大阪|泉日|埼玉|沪日|深日|JP|Japan)"]
