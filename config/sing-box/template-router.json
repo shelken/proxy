@@ -31,6 +31,10 @@
     ],
     "rules": [
       {
+        "domain_suffix": "ip.zstaticcdn.com",
+        "server": "dns-direct-cn"
+      },
+      {
         "rule_set": [
           "MyReject-dns",
           "OculusTelemetry-dns"
@@ -91,7 +95,8 @@
         "224.0.0.0/4",
         "255.255.255.255/32",
         "fe80::/10"
-      ]
+      ],
+      "route_exclude_address_set": "geoip-cn"
     },
     {
       "type": "mixed",
