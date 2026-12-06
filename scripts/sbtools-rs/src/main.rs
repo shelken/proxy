@@ -209,7 +209,8 @@ fn cmd_check(rest: &[String]) -> Result<(), String> {
         _ => None,
     };
     let merged = kernel::merge_overlay(&base, overlay.as_ref())?;
-    kernel::kernel_check(&merged)?;
+    let checkable = kernel::stub_group_placeholders(&merged);
+    kernel::kernel_check(&checkable)?;
 
     println!("✓ 内核 check 通过（底模: {}）", source.as_str());
     print!("{}", render_effective_summary(&merged));

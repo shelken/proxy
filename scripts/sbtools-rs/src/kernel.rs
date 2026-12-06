@@ -118,6 +118,44 @@ pub fn merge_overlay(base: &Value, overlay: Option<&Value>) -> Result<Value, Str
     serde_json::from_str(&text).map_err(|e| format!("合并结果不是合法 JSON: {e}"))
 }
 
+/// 离线校验前补齐策略组占位成员：`sing-box 1.14.5+` 要求 `selector`/`urltest` 成员
+/// 必须指向已声明的出站或 endpoint，而未装配节点的底模里是供运行期展开的正则占位符。
+/// 仅对这类未声明的策略组成员补临时 `direct` 占位出站；`route`/`dns`/`http_clients`
+/// 的非法引用保持原样，仍由内核 `check` 报出。
+pub fn stub_group_placeholders(cfg: &Value) -> Value {
+    let mut cloned = cfg.clone();
+    let mut declared: std::collections::HashSet<String> = ["outbounds", "endpoints"]
+        .iter()
+        .filter_map(|k| cloned[*k].as_array())
+        .flatten()
+        .filter_map(|o| o["tag"].as_str())
+        .map(str::to_string)
+        .collect();
+
+    let mut stubs: Vec<Value> = Vec::new();
+    if let Some(outbounds) = cloned["outbounds"].as_array() {
+        for ob in outbounds {
+            if !matches!(ob["type"].as_str(), Some("selector" | "urltest")) {
+                continue;
+            }
+            if let Some(members) = ob["outbounds"].as_array() {
+                for member in members.iter().filter_map(Value::as_str) {
+                    if declared.insert(member.to_string()) {
+                        stubs.push(serde_json::json!({ "type": "direct", "tag": member }));
+                    }
+                }
+            }
+        }
+    }
+
+    if !stubs.is_empty()
+        && let Some(outbounds) = cloned["outbounds"].as_array_mut()
+    {
+        outbounds.extend(stubs);
+    }
+    cloned
+}
+
 /// 离线校验用：对配置跑一次内核 `check`（只验语法与引用，不建 TUN、不联网）。
 pub fn kernel_check(cfg: &Value) -> Result<(), String> {
     let dir = TempMergeDir::create()?;
@@ -129,6 +167,8 @@ pub fn kernel_check(cfg: &Value) -> Result<(), String> {
     .map_err(|e| format!("写候选配置失败: {e}"))?;
     let output = std::process::Command::new(resolve_singbox_binary())
         .arg("check")
+        .arg("-D")
+        .arg(dir.path.display().to_string())
         .arg("-c")
         .arg(path.display().to_string())
         .output()
@@ -371,6 +411,33 @@ mod tests {
         assert!(
             err.contains("duplicate DNS server tag"),
             "内核应拒绝同名 DNS server tag，实际: {err}"
+        );
+    }
+
+    /// 回归：`sing-box 1.14.5+` 要求策略组成员已声明，未装配节点的底模需补占位出站才可通过
+    /// `sbtools check`；同时不得替 `route.rules` 等非策略组引用兜底，真实错误必须仍被检出。
+    #[test]
+    fn offline_check_stubs_group_placeholders_without_hiding_route_errors() {
+        if let Some(reason) = kernel_unavailable_reason() {
+            eprintln!("skip: {reason}");
+            return;
+        }
+        let base = crate::template::embedded_template().expect("内嵌底模");
+        let merged = merge_overlay(&base, None).expect("合并内嵌底模");
+        let checkable = stub_group_placeholders(&merged);
+        kernel_check(&checkable).expect("补齐策略组占位出站后应通过内核 check");
+
+        let bad_overlay = serde_json::json!({
+            "route": {
+                "rules": [{"domain": ["bad.example"], "outbound": "nonexistent-outbound"}]
+            }
+        });
+        let bad_merged = merge_overlay(&base, Some(&bad_overlay)).expect("合并坏 overlay");
+        let err = kernel_check(&stub_group_placeholders(&bad_merged))
+            .expect_err("route.rules 引用不存在出站时仍应被内核 check 拒绝");
+        assert!(
+            err.contains("nonexistent-outbound"),
+            "报错应指向缺失出站，实际: {err}"
         );
     }
 }

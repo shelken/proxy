@@ -12,7 +12,7 @@ if (!name) {
 }
 
 const files: string[] = execSync(
-  `find . \\( -name "*.test.ts" -o -name "*.test.js" \\) -not -path "./.git/*" -not -path "./node_modules/*" -not -path "./config/sing-box/*"`,
+  `find . \\( -name "*.test.ts" -o -name "*.test.js" \\) -not -path "./.git/*" -not -path "./node_modules/*" -not -path "./config/sing-box/*" -not -path "./.agents/*" -not -path "./.sandbox-artifacts/*"`,
 )
   .toString()
   .trim()

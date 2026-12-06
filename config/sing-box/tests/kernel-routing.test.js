@@ -83,17 +83,28 @@ function tunsConfig(extraRules = []) {
     if (server.type === "udp") { server.server = "127.0.0.1"; server.server_port = 15354; }
     if (server.type === "https") { server.server = "127.0.0.1"; server.server_port = 15354; server.tls = { enabled: false }; }
   }
+  const routeRules = [...structuredClone(template.route.rules), ...extraRules];
+  const detourTag = template.dns.servers.find(s => s.tag === "dns-proxy").detour;
+  const outbounds = [
+    { type: "direct", tag: "direct" },
+    { type: "direct", tag: "direct-cn", domain_resolver: "dns-direct-cn" },
+    { type: "socks", tag: detourTag, server: "127.0.0.1", server_port: 15355 },
+  ];
+  const declared = new Set(outbounds.map(o => o.tag));
+  for (const rule of routeRules) {
+    if (typeof rule.outbound === "string" && !declared.has(rule.outbound)) {
+      declared.add(rule.outbound);
+      outbounds.push({ type: "socks", tag: rule.outbound, server: "127.0.0.1", server_port: 15355 });
+    }
+  }
   return {
     log: { level: "debug" },
     inbounds: [tun],
-    outbounds: [
-      { type: "direct", tag: "direct" },
-      { type: "socks", tag: template.dns.servers.find(s => s.tag === "dns-proxy").detour, server: "127.0.0.1", server_port: 15355 },
-    ],
+    outbounds,
     dns: { ...structuredClone(template.dns), servers },
     route: {
       default_domain_resolver: "dns-lan",
-      rules: [...structuredClone(template.route.rules), ...extraRules],
+      rules: routeRules,
       final: "direct",
       rule_set: (template.route.rule_set ?? []).map(rs => ({ type: "inline", tag: rs.tag, rules: [{ domain: ["nonmatching.invalid"] }] })),
     },
@@ -158,8 +169,9 @@ describe("TUN 路由排除与 DNS 劫持", () => {
     const dir = join(ROOT, "empty-detour");
     await rm(dir, { recursive: true, force: true });
     const config = tunsConfig();
-    const udp = config.dns.servers.find(s => s.type === "udp");
-    udp.detour = "direct";
+    const target = config.dns.servers.find(s => s.tag === "dns-direct-cn") ?? config.dns.servers.find(s => s.type === "https" || s.type === "udp");
+    expect(target).toBeDefined();
+    target.detour = "direct";
     await expect((async () => {
       const core = await start(config, dir);
       try { await core.waitFor(/sing-box started/, 4000); } finally { await core.stop(); }
