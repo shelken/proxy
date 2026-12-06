@@ -16,7 +16,7 @@ DNS 层不再按路由清单决定给真实 IP 还是 FakeIP：只有本地解�
 
 1. DNS 层只回答「能不能解析、要不要本地新鲜」，不回答「走哪里」。给真实 IP 的只有四类：`reject` 清单、`predefined`（local / 内网静态应答）、`PTR`、需要控制缓存新鲜度的名字（LAN、DDNS、自建域名）。其余 A/AAAA 一律 `dns-fakeip`；其余类型走代理侧加密 DNS。`clash_mode: direct` 是用户显式切换，保留为模式例外
 2. 路由层排序按具体程度：具体域名与窄后缀规则先于 TLD 级与地区级兜底（`cn`、`ChinaMax`、`geoip-cn`、`Lan`）。ADR-0007 的「自有清单优先」只适用于具体条目，不适用于清单里的宽泛后缀
-3. DNS 层的本地解析清单与路由层的直连清单分开维护。不再把整份路由清单派生成 DNS 伴生；需要本地解析的名字单独声明，部署域数据留在平台文件里（ADR-0014）
+3. DNS 层的本地解析清单与路由层的直连清单分开维护。不再把整份路由清单派生成 DNS 伴生；需要本地解析的自建域与 DDNS 统一声明在 `shared.yaml`（三端同源走 `dns-lan`），内网静态 IP 应答留在 mac 与 iOS 平台文件（ADR-0014）
 4. 直连拆成两个出站：`direct` 跟随 `route.default_domain_resolver`（`dns-lan`），承接内网名、私网 IP 与 direct 模式；`direct-cn` 设 `domain_resolver: dns-direct-cn`（阿里 DoH），承接 `ChinaMax` / `cftunnel` / `geoip-cn` / `MyCatchAll`。mixed-in 的 CONNECT 直接带域名，内网名必须留给 `dns-lan`
 
 ## Consequences

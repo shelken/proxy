@@ -60,14 +60,6 @@
         "action": "predefined"
       },
       {
-        "domain_suffix": [
-          "ooooo.space",
-          "yoooo.xyz"
-        ],
-        "server": "dns-lan",
-        "disable_optimistic_cache": true
-      },
-      {
         "rule_set": [
           "MyReject-dns",
           "OculusTelemetry-dns"
@@ -77,6 +69,14 @@
       {
         "domain": "local",
         "action": "predefined"
+      },
+      {
+        "domain_suffix": [
+          "ooooo.space",
+          "yoooo.xyz"
+        ],
+        "server": "dns-lan",
+        "disable_optimistic_cache": true
       },
       {
         "rule_set": "Lan-dns",

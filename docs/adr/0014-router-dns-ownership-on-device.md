@@ -13,9 +13,9 @@
 ## Decision
 
 1. `dns-lan` 的定义只出现在 `platforms/mac.yaml` 与 `platforms/ios.yaml`；`platforms/router.yaml` 不列它，地址由设备 overlay 提供
-2. 部署域的静态应答只出现在 `platforms/mac.yaml` 与 `platforms/ios.yaml`；路由侧该域的答案改由主路由 dnsmasq 给（该域已登记在 `config/rules/custom/MyDirect.yaml`，覆盖全部子域）
+2. 部署域的内网静态 IP 应答（`.int.ooooo.space`）只出现在 `platforms/mac.yaml` 与 `platforms/ios.yaml`，路由侧该域的答案改由主路由 dnsmasq 给；自建域与 DDNS（`ooooo.space`、`yoooo.xyz`）走 `dns-lan` 不含任何 IP，统一声明在 `shared.yaml`，三端共享
 3. `platforms/router.yaml` 的 `dns_mode` 为 `native`，53 端口由 `dns-in` 与设备 overlay 的路由规则接管，顺序是「放行解析器 → 53 劫持 → 白名单 `bypass`」
-4. 本网解析器的 tag 在三个角色之间统一为 `dns-lan`，`shared.yaml` 的五处 DNS 规则与 `route.default_domain_resolver` 都不因角色而改 tag
+4. 本网解析器的 tag 在三个角色之间统一为 `dns-lan`，`shared.yaml` 的 DNS 规则与 `route.default_domain_resolver` 都不因角色而改 tag
 
 ## Consequences
 

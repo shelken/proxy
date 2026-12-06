@@ -157,14 +157,33 @@ describe("DNS 归属契约：底模与 overlay 的分界", () => {
     expect(router.dns.servers.some((s: any) => s.type === "local")).toBe(false);
   });
 
-  test("底模不含部署数据与本网地址", () => {
+  test("底模不含静态内网应答与本网地址", () => {
     const text = JSON.stringify(router);
-    expect(text).not.toContain("ooooo.space");
+    expect(text).not.toContain("int.ooooo.space");
     // 私网段只出现在 tun 的排除清单（局域网互访不进 sing-box 的守卫），不在 DNS 与路由定义里
     expect(JSON.stringify({ dns: router.dns, route: router.route })).not.toContain(
       "192.168.",
     );
     expect(router.dns.servers.some((s: any) => s.tag === "dns-lan")).toBe(false);
+  });
+
+  test("自建域与 DDNS 走 overlay 的 dns-lan 且排在 direct 与 FakeIP 之前", () => {
+    const dnsRules = router.dns.rules as Array<Record<string, any>>;
+    const zoneRule = dnsRules.find(
+      (r) =>
+        asArray<string>(r.domain_suffix).includes("ooooo.space") &&
+        asArray<string>(r.domain_suffix).includes("yoooo.xyz"),
+    );
+    expect(zoneRule).toBeDefined();
+    expect(zoneRule!.server).toBe("dns-lan");
+    expect(zoneRule!.disable_optimistic_cache).toBe(true);
+    const zoneIdx = dnsRules.indexOf(zoneRule!);
+    const directIdx = dnsRules.findIndex((r) => r.clash_mode === "direct");
+    const fakeipIdx = dnsRules.findIndex((r) => r.server === "dns-fakeip");
+    expect(directIdx).toBeGreaterThan(-1);
+    expect(fakeipIdx).toBeGreaterThan(-1);
+    expect(zoneIdx).toBeLessThan(directIdx);
+    expect(zoneIdx).toBeLessThan(fakeipIdx);
   });
 
   test("局域网清单指向 overlay 提供的 dns-lan", () => {
