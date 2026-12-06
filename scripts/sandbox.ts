@@ -21,8 +21,8 @@ export interface ShellResult {
   err: string;
 }
 
-export function host(cmd: string[], opts: { cwd?: string } = {}): ShellResult {
-  const p = Bun.spawnSync(cmd, { cwd: opts.cwd ?? REPO_ROOT });
+export function host(cmd: string[], opts: { cwd?: string; timeout?: number } = {}): ShellResult {
+  const p = Bun.spawnSync(cmd, { cwd: opts.cwd ?? REPO_ROOT, timeout: opts.timeout });
   return { code: p.exitCode, out: p.stdout.toString(), err: p.stderr.toString() };
 }
 
@@ -69,20 +69,22 @@ function runInherit(cmd: string[]): void {
   }
 }
 
+const DOCKER_INFO_TIMEOUT_MS = 5_000;
+
 /** 确保 OrbStack / Docker 守护进程就绪；若已停止则按需拉起。 */
 export function ensureOrb(): void {
-  if (host(["docker", "info"]).code === 0) return;
+  if (host(["docker", "info"], { timeout: DOCKER_INFO_TIMEOUT_MS }).code === 0) return;
 
   if (!Bun.which("orb")) {
-    throw new Error("Docker 不可用且未找到 orb 命令，请先安装并启动 OrbStack");
+    throw new Error("Docker 不可用（或响应超时）且未找到 orb 命令，请先安装并启动 OrbStack");
   }
-  console.log("[沙箱] OrbStack 未运行，正在按需启动...");
-  const start = host(["orb", "start"]);
+  console.log("[沙箱] OrbStack 未运行或 Docker 无响应，正在按需启动...");
+  const start = host(["orb", "start"], { timeout: 30_000 });
   if (start.code !== 0) {
     throw new Error(`orb start 失败：${(start.err + start.out).trim()}`);
   }
-  if (host(["docker", "info"]).code !== 0) {
-    throw new Error("OrbStack 启动后 Docker 仍不可达");
+  if (host(["docker", "info"], { timeout: DOCKER_INFO_TIMEOUT_MS }).code !== 0) {
+    throw new Error("OrbStack 启动后 Docker 仍不可达或响应超时");
   }
 }
 

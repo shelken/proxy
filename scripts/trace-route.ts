@@ -120,7 +120,7 @@ async function main(): Promise<void> {
           typeof i === "object" && i !== null && "type" in i && i.type === "tun",
       );
       const tunAddr = Array.isArray(tunInbound?.address)
-        ? tunInbound.address.find((a) => typeof a === "string" && /^(172\.|10\.|192\.168\.)/.test(a))
+        ? tunInbound.address.find((a) => typeof a === "string" && /^(172\.|10\.|192\.168\.|198\.51\.100\.)/.test(a))
         : undefined;
       if (tunAddr) {
         const dnsAddr = tunAddr.split("/")[0].replace(/\.1$/, ".2");
@@ -172,7 +172,7 @@ async function main(): Promise<void> {
           const candidate = line.replace(/.*router:\s*/, "").trim();
           if (!candidate.includes("=> sniff")) {
             matchedRule = candidate;
-            const m = matchedRule.match(/=>\s*route\((\w+)\)/);
+            const m = matchedRule.match(/=>\s*route\(([^)]+)\)/);
             if (m && m[1]) policyGroup = m[1];
           }
         }
@@ -200,13 +200,16 @@ async function main(): Promise<void> {
         if (answered?.[1]) dnsAnswer = answered[1];
       }
       if (dnsAnswer) {
+        const isFakeIp = /^198\.1[89]\./.test(dnsAnswer);
         const isPrivateIp =
           /^10\./.test(dnsAnswer) ||
           /^192\.168\./.test(dnsAnswer) ||
           /^172\.(1[6-9]|2\d|3[01])\./.test(dnsAnswer);
-        dnsPath = isPrivateIp
-          ? "内网答案 (命中本地/内网 DNS 规则)"
-          : "公网答案 (走 final 上游, 经代理隧道)";
+        dnsPath = isFakeIp
+          ? "FakeIP 答案 (由内核按域名路由)"
+          : isPrivateIp
+            ? "内网答案 (命中本地/内网 DNS 规则)"
+            : "公网答案 (走真实 DNS 解析)";
       }
 
       const probeOutput = probe.out.trim();

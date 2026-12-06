@@ -200,7 +200,8 @@ fn render(f: &Facts) -> (String, u8) {
                     dial_failure_code(raw)
                 ));
                 lines.push(
-                    "       拨号解析不经 dns.rules，只认 route.default_domain_resolver".to_string(),
+                    "       拨号解析不经 dns.rules，只认出站 domain_resolver 或 route.default_domain_resolver"
+                        .to_string(),
                 );
             }
             DialFact::Initiated => lines.push("拨号   · 已发起，未观察到结果".to_string()),
@@ -247,7 +248,7 @@ fn render(f: &Facts) -> (String, u8) {
         format!("HTTPS 失败 {kind} {ms}ms{hint}")
     } else {
         match route_outbound.as_deref() {
-            Some("direct") => format!("直连，HTTPS {ms}ms"),
+            Some("direct" | "direct-cn") => format!("直连，HTTPS {ms}ms"),
             Some(outbound) => format!("经 {outbound} 出站，HTTPS {ms}ms"),
             None => "通，但路由判定未捕获".to_string(),
         }
@@ -312,8 +313,8 @@ DNS    dns-fakeip   ← query_type=[A AAAA]\n\
                     "dns: match[1] rule_set=ChinaMax-dns => route(dns-direct-cn)".into(),
                 ),
                 conn: Some(ConnMatch {
-                    rule: "rule_set=ChinaMax => route(direct)".into(),
-                    chains: vec!["direct".into()],
+                    rule: "rule_set=ChinaMax => route(direct-cn)".into(),
+                    chains: vec!["direct-cn".into()],
                 }),
                 https: (true, 35),
                 ..Facts::default()
@@ -321,7 +322,7 @@ DNS    dns-fakeip   ← query_type=[A AAAA]\n\
             "cn.example.test  ✓ 直连，HTTPS 35ms\n\n\
 解析   203.0.113.8   真实 IP\n\
 DNS    dns-direct-cn   ← rule_set=ChinaMax-dns\n\
-路由   ChinaMax → direct   链路 direct\n\
+路由   ChinaMax → direct-cn   链路 direct-cn\n\
 连通   HTTPS 首字节 35ms\n",
         );
     }
@@ -350,7 +351,7 @@ DNS    dns-direct-cn   ← rule_set=ChinaMax-dns\n\
                 "解析   192.168.1.46   真实 IP\n",
                 "DNS    predefined 192.168.1.46   ← domain_suffix=.int.example.test\n",
                 "拨号   ✗ lookup failed: NXDOMAIN\n",
-                "       拨号解析不经 dns.rules，只认 route.default_domain_resolver\n",
+                "       拨号解析不经 dns.rules，只认出站 domain_resolver 或 route.default_domain_resolver\n",
                 "路由   未经路由判定（目标在 route_exclude_address 内，直连）\n",
                 "连通   ✗ 立即失败 8ms（拨号被拒，不是超时）\n",
             ),
