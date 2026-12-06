@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.9](https://github.com/shelken/proxy/compare/v0.8.8...v0.8.9) - 2026-12-06
+
+### Fixed
+
+- resolve audited issues in sbtools, rule sets, and test/sandbox scripts ([#202](https://github.com/shelken/proxy/pull/202))
+
 ## [0.8.8](https://github.com/shelken/proxy/compare/v0.8.7...v0.8.8) - 2026-12-02
 
 ### Added
