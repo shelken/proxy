@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.10](https://github.com/shelken/proxy/compare/v0.8.9...v0.8.10) - 2026-12-07
+
+### Other
+
+- update Cargo.lock dependencies
+
 ## [0.8.9](https://github.com/shelken/proxy/compare/v0.8.8...v0.8.9) - 2026-12-07
 
 ### Fixed
