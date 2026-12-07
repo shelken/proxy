@@ -6,7 +6,7 @@ ARG SING_BOX_VERSION
 FROM ghcr.io/sagernet/sing-box:v${SING_BOX_VERSION} AS singbox
 FROM oven/bun:1-alpine AS bun
 
-FROM alpine:3.24
+FROM alpine:3.25
 RUN apk add --no-cache ca-certificates tzdata iproute2 curl bind-tools openssl python3
 COPY --from=singbox /usr/local/bin/sing-box /usr/local/bin/sing-box
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
