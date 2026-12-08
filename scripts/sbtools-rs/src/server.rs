@@ -16,7 +16,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::io::Read;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// 订阅响应体单请求上限。
 const MAX_SUB_BODY: usize = 5 * 1024 * 1024;
@@ -94,9 +94,12 @@ fn parse_payload(plaintext: &[u8]) -> Result<Payload, String> {
 /// 节点拨号就可能先命中 overlay 的代理规则而形成回环。
 fn assemble_base(
     payload: &Payload,
+    upstream_timeout: Duration,
 ) -> Result<(Value, Option<Value>, template::TemplateSource), String> {
-    let nodes = assemble::collect_nodes(&payload.subs, &payload.nodes, fetch_subscription_bounded)
-        .map_err(|e| format!("节点解析失败: {e}"))?;
+    let nodes = assemble::collect_nodes(&payload.subs, &payload.nodes, |url| {
+        fetch_subscription_bounded(url, upstream_timeout)
+    })
+    .map_err(|e| format!("节点解析失败: {e}"))?;
 
     let (mut tpl, source) = template::load_template(payload.template_url.as_deref())
         .map_err(|e| format!("底模加载失败: {e}"))?;
@@ -119,8 +122,8 @@ const MSG_SUB_FETCH_FAILED: &str = "订阅拉取失败";
 const MSG_SUB_READ_FAILED: &str = "订阅读取失败";
 
 /// 订阅抓取：带 5MB 上限，防止机场响应过大拖垮服务。
-fn fetch_subscription_bounded(url: &str) -> Result<String, String> {
-    fetch_subscription_with_timeout(url, std::time::Duration::from_secs(10))
+fn fetch_subscription_bounded(url: &str, timeout: Duration) -> Result<String, String> {
+    fetch_subscription_with_timeout(url, timeout)
 }
 
 fn fetch_subscription_with_timeout(
@@ -144,14 +147,84 @@ fn fetch_subscription_with_timeout(
     Ok(body)
 }
 
+/// 单次 /sub 各阶段的耗时，只在 debug 日志里输出。
+struct StageClock {
+    last: Instant,
+    marks: Vec<(&'static str, u128)>,
+}
+
+impl StageClock {
+    fn new() -> Self {
+        Self {
+            last: Instant::now(),
+            marks: Vec::new(),
+        }
+    }
+
+    fn mark(&mut self, stage: &'static str) {
+        let now = Instant::now();
+        self.marks
+            .push((stage, now.duration_since(self.last).as_millis()));
+        self.last = now;
+    }
+
+    fn summary(&self) -> String {
+        self.marks
+            .iter()
+            .map(|(stage, ms)| format!("{stage}={ms}ms"))
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+}
+
+/// 单次 /sub 失败：`reason` 进日志与响应体；`detail` 只在 debug 级别输出。
+///
+/// 常规日志保持一行可扫读，debug 时补阶段、耗时与完整错误（如内核 stderr 全文）。
+#[derive(Debug)]
+struct SubFailure {
+    reason: String,
+    stage: &'static str,
+    timings: String,
+    detail: String,
+}
+
+impl SubFailure {
+    fn new(stage: &'static str, reason: String, clock: &StageClock) -> Self {
+        Self {
+            detail: reason.clone(),
+            reason,
+            stage,
+            timings: clock.summary(),
+        }
+    }
+
+    fn with_detail(self, detail: String) -> Self {
+        Self { detail, ..self }
+    }
+
+    fn debug_line(&self) -> String {
+        format!(
+            "GET /sub 失败详情 阶段={} 耗时=[{}] 原因={}",
+            self.stage, self.timings, self.detail
+        )
+    }
+}
+
 /// 单次请求完整处理：解密 → 装配 → 合并 → JSON 字符串。
 fn handle_sub(
     secret_key: &crypto::CryptoStaticSecret,
     query_d: &str,
-) -> Result<(String, template::TemplateSource), String> {
-    let plaintext = crypto::decrypt_payload(secret_key, query_d)?;
-    let payload = parse_payload(&plaintext)?;
-    let (base, direct_layer, source) = assemble_base(&payload)?;
+    upstream_timeout: Duration,
+) -> Result<(String, template::TemplateSource), SubFailure> {
+    let mut clock = StageClock::new();
+    let plaintext = crypto::decrypt_payload(secret_key, query_d)
+        .map_err(|e| SubFailure::new("解密", e, &clock))?;
+    clock.mark("解密");
+    let payload = parse_payload(&plaintext).map_err(|e| SubFailure::new("载荷解析", e, &clock))?;
+    clock.mark("载荷解析");
+    let (base, direct_layer, source) = assemble_base(&payload, upstream_timeout)
+        .map_err(|e| SubFailure::new("节点与底模装配", e, &clock))?;
+    clock.mark("装配");
     // 层名字典序 = 合并优先级：反回环规则优先于一切，overlay 压过底模标量。
     let mut layers: Vec<(&str, &Value)> = Vec::with_capacity(3);
     if let Some(direct) = direct_layer.as_ref() {
@@ -161,7 +234,11 @@ fn handle_sub(
         layers.push((kernel::LAYER_OVERLAY, overlay));
     }
     layers.push((kernel::LAYER_BASE, &base));
-    let merged = kernel::merge_layers(&layers).map_err(|e| format!("配置合并失败: {e}"))?;
+    let merged = kernel::merge_layers(&layers).map_err(|e| {
+        SubFailure::new("配置合并", format!("配置合并失败: {e}"), &clock)
+            .with_detail(format!("配置合并失败: {}", e.detail()))
+    })?;
+    clock.mark("合并");
     Ok((merged, source))
 }
 
@@ -169,6 +246,7 @@ struct ServerState {
     sk: crypto::CryptoStaticSecret,
     pk_hex: String,
     merge_semaphore: Arc<tokio::sync::Semaphore>,
+    upstream_timeout: Duration,
 }
 
 #[derive(Deserialize)]
@@ -229,9 +307,8 @@ fn sub_failure(e: &str) -> (StatusCode, String) {
     (status, logging::scrub(e))
 }
 
+/// 容器探针每个周期都会请求，不写日志，避免掩盖真正的请求记录。
 async fn handle_healthz() -> impl IntoResponse {
-    let started = Instant::now();
-    log_request("GET", "/healthz", StatusCode::OK, started, "");
     (StatusCode::OK, "ok")
 }
 
@@ -270,9 +347,10 @@ async fn handle_sub_route(
     };
 
     let sk = state.sk.clone();
+    let upstream_timeout = state.upstream_timeout;
     let res = tokio::task::spawn_blocking(move || {
         let _permit = permit;
-        handle_sub(&sk, &d)
+        handle_sub(&sk, &d, upstream_timeout)
     })
     .await;
     match res {
@@ -291,9 +369,10 @@ async fn handle_sub_route(
             )
                 .into_response()
         }
-        Ok(Err(e)) => {
-            let (status, reason) = sub_failure(&e);
+        Ok(Err(failure)) => {
+            let (status, reason) = sub_failure(&failure.reason);
             log_request("GET", "/sub", status, started, &format!(" 原因: {reason}"));
+            logging::debug(&failure.debug_line());
             (status, reason).into_response()
         }
         Err(e) => {
@@ -332,11 +411,13 @@ pub fn run(port: u16) -> Result<(), String> {
     let sk = crypto::parse_private_key_hex(&sk_hex)?;
     // 公钥由私钥推导，供客户端 encode 自动获取，无需人工配置
     let pk_hex = crypto::derive_public_key_hex(&sk_hex)?;
+    let upstream_timeout = crate::settings::upstream_timeout()?;
 
     let state = Arc::new(ServerState {
         sk,
         pk_hex,
         merge_semaphore: Arc::new(tokio::sync::Semaphore::new(4)),
+        upstream_timeout,
     });
 
     let app = Router::new()
@@ -355,7 +436,10 @@ pub fn run(port: u16) -> Result<(), String> {
             let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{port}"))
                 .await
                 .map_err(|e| format!("监听 {port} 失败: {e}"))?;
-            logging::info(&format!("sbtools server 监听 0.0.0.0:{port}"));
+            logging::info(&format!(
+                "sbtools server 监听 0.0.0.0:{port}（上游超时 {}s）",
+                upstream_timeout.as_secs()
+            ));
             axum::serve(listener, app)
                 .with_graceful_shutdown(async {
                     let _ = tokio::signal::ctrl_c().await;
@@ -370,6 +454,9 @@ pub fn run(port: u16) -> Result<(), String> {
 mod tests {
     use super::*;
     use crate::kernel::kernel_unavailable_reason;
+
+    /// 测试只关心参数传递，不关心超时长短；网络不可达由各自用例单独构造。
+    const TEST_UPSTREAM_TIMEOUT: Duration = Duration::from_secs(5);
 
     /// 失败请求的日志必须带路径、状态码、耗时与原因；订阅地址不得进入日志与响应。
     #[test]
@@ -536,7 +623,8 @@ mod tests {
             crypto::encrypt_payload(&crypto::parse_public_key_hex(&pk_hex).unwrap(), &plaintext)
                 .unwrap();
 
-        let (result, source) = handle_sub(&sk, &ciphertext).expect("端到端解密装配合并成功");
+        let (result, source) =
+            handle_sub(&sk, &ciphertext, TEST_UPSTREAM_TIMEOUT).expect("端到端解密装配合并成功");
         let merged: Value = serde_json::from_str(&result).unwrap();
         // overlay 覆盖底模 log.level
         assert_eq!(merged["log"]["level"], "warn");
@@ -554,10 +642,14 @@ mod tests {
     fn wrong_key_returns_403_semantics() {
         let (sk_hex, _) = crypto::generate_keypair_hex();
         let sk = crypto::parse_private_key_hex(&sk_hex).unwrap();
-        let err = handle_sub(&sk, "not-a-valid-payload").unwrap_err();
+        let err = handle_sub(&sk, "not-a-valid-payload", TEST_UPSTREAM_TIMEOUT).unwrap_err();
+        assert_eq!(err.stage, "解密", "失败阶段应能定位到解密");
         assert!(
-            err.contains("Base64URL") || err.contains("载荷长度") || err.contains("解密失败"),
-            "实际: {err}"
+            err.reason.contains("Base64URL")
+                || err.reason.contains("载荷长度")
+                || err.reason.contains("解密失败"),
+            "实际: {}",
+            err.reason
         );
     }
 
@@ -578,7 +670,8 @@ mod tests {
             overlay: None,
             template_url: None,
         };
-        let (base, direct_layer, _) = assemble_base(&payload).expect("装配失败");
+        let (base, direct_layer, _) =
+            assemble_base(&payload, TEST_UPSTREAM_TIMEOUT).expect("装配失败");
         let direct = direct_layer.expect("应生成反回环层");
         let merged = merge_layers_for_test(&direct, None, &base);
         let rules = merged["route"]["rules"].as_array().expect("rules 为数组");
@@ -614,7 +707,8 @@ mod tests {
             overlay: None,
             template_url: None,
         };
-        let (base, direct_layer, _) = assemble_base(&payload).expect("装配失败");
+        let (base, direct_layer, _) =
+            assemble_base(&payload, TEST_UPSTREAM_TIMEOUT).expect("装配失败");
         let direct = direct_layer.expect("应生成反回环层");
         let overlay = json!({
             "route": {"rules": [{"domain_suffix": ["192.0.2.1"], "outbound": "proxy"}]}
@@ -654,7 +748,8 @@ mod tests {
             overlay: None,
             template_url: None,
         };
-        let (base, direct_layer, _) = assemble_base(&payload).expect("装配失败");
+        let (base, direct_layer, _) =
+            assemble_base(&payload, TEST_UPSTREAM_TIMEOUT).expect("装配失败");
         let direct = direct_layer.expect("应生成反回环层");
         let merged = merge_layers_for_test(&direct, None, &base);
         assemble::validate_no_implicit_and_rules(&merged).expect("合并产物不得含隐式 AND");
@@ -678,7 +773,8 @@ mod tests {
             overlay: None,
             template_url: None,
         };
-        let (_, direct_layer, _) = assemble_base(&payload).expect("装配失败");
+        let (_, direct_layer, _) =
+            assemble_base(&payload, TEST_UPSTREAM_TIMEOUT).expect("装配失败");
         let rule = &direct_layer.expect("应生成反回环层")["route"]["rules"][0];
 
         assert_eq!(rule["outbound"], json!("direct"));
@@ -707,7 +803,7 @@ mod tests {
             "nodes": ["hy2://pass@192.0.2.1:8388#a"],
         });
         let ct = crypto::encrypt_payload(&pk, &serde_json::to_vec(&no_overlay).unwrap()).unwrap();
-        let (merged, _) = handle_sub(&sk, &ct).expect("无 overlay 应成功");
+        let (merged, _) = handle_sub(&sk, &ct, TEST_UPSTREAM_TIMEOUT).expect("无 overlay 应成功");
         let v: Value = serde_json::from_str(&merged).unwrap();
         assert!(v["outbounds"].is_array(), "应产出 outbounds");
 
@@ -719,7 +815,7 @@ mod tests {
         });
         let ct2 =
             crypto::encrypt_payload(&pk, &serde_json::to_vec(&with_overlay).unwrap()).unwrap();
-        let (merged2, _) = handle_sub(&sk, &ct2).expect("有 overlay 应成功");
+        let (merged2, _) = handle_sub(&sk, &ct2, TEST_UPSTREAM_TIMEOUT).expect("有 overlay 应成功");
         let v2: Value = serde_json::from_str(&merged2).unwrap();
         assert_eq!(v2["log"]["level"], json!("debug"));
         assert!(v2["inbounds"].is_array(), "底模入站不应被 overlay 抹掉");
@@ -767,7 +863,8 @@ mod tests {
             overlay: None,
             template_url: None,
         };
-        let (base, _, _) = assemble_base(&payload).expect("含竖线的节点标签不应被截断");
+        let (base, _, _) =
+            assemble_base(&payload, TEST_UPSTREAM_TIMEOUT).expect("含竖线的节点标签不应被截断");
         let tags: Vec<&str> = base["outbounds"]
             .as_array()
             .unwrap()

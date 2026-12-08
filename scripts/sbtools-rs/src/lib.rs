@@ -29,5 +29,6 @@ pub mod node;
 pub mod paths;
 pub mod redact;
 pub mod server;
+pub mod settings;
 pub mod template;
 pub mod trace;

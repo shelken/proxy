@@ -11,7 +11,6 @@ use std::time::{Duration, Instant};
 
 /// 底模响应体上限。生产底模约 16KB，1MB 足够且能挡住超大响应。
 const MAX_TEMPLATE_BODY: usize = 1024 * 1024;
-const TEMPLATE_TIMEOUT_SECS: u64 = 10;
 /// 远程底模的新鲜期：期内不重复下载。raw.githubusercontent.com 自身的 CDN 缓存也是 5 分钟，
 /// 更短的新鲜期换不来更新的内容。
 const TEMPLATE_FRESH: Duration = Duration::from_secs(300);
@@ -177,7 +176,7 @@ pub fn load_template(template_url: Option<&str>) -> Result<(Value, TemplateSourc
 
 /// 下载并严格校验远端底模（URL 已通过 `validate_template_url`）。
 fn fetch_template(url: &str) -> Result<Value, String> {
-    let res = crate::clashapi::agent_with_timeout(Duration::from_secs(TEMPLATE_TIMEOUT_SECS))
+    let res = crate::clashapi::agent_with_timeout(crate::settings::upstream_timeout()?)
         .get(url)
         .call()
         .map_err(|e| format!("{MSG_FETCH_FAILED} {url}: {e}"))?;

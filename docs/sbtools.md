@@ -133,17 +133,18 @@ sequenceDiagram
 | 403 | 密文 Base64URL 非法、长度不足、GCM 校验失败（错误公钥加密或篡改） |
 | 400 | 缺少 `d`、载荷结构非法、底模内容校验失败、节点解析失败、CLI 合并失败 |
 | 502 | 订阅或远程底模的网络层失败（拒绝连接、非 2xx、读取出错） |
-| 504 | 订阅或远程底模的网络层超时（各 10 秒） |
+| 504 | 订阅或远程底模的网络层超时（默认 30 秒，由 `UPSTREAM_TIMEOUT_SECS` 调整） |
 | 404 | 未匹配的路径或非 GET 方法 |
 | 414 | HTTP 服务拒绝超长 URL |
 
-每行日志以 UTC 时间（RFC3339，毫秒）与级别开头：2xx 为 `INFO`，4xx 与装配告警为 `WARN`，5xx 为 `ERROR`。请求日志含方法、路径、状态码与耗时，失败时追加 `原因:`，原因带出失败阶段（节点解析、底模加载、策略组装配、配置合并）；响应体给出同一原因
+每行日志以 UTC 时间（RFC3339，毫秒）与级别开头：2xx 为 `INFO`，4xx 与装配告警为 `WARN`，5xx 为 `ERROR`。级别由 `LOG_LEVEL` 控制（`debug` / `info` / `warn` / `error`，缺省 `info`），非法值启动即失败。请求日志含方法、路径、状态码与耗时，失败时追加 `原因:`，原因带出失败阶段（节点解析、底模加载、策略组装配、配置合并）；响应体给出同一原因。`/healthz` 是容器探针，不记日志；`debug` 级别下失败请求额外输出一行阶段、各阶段耗时与完整错误（内核 stderr 不截断）
 
 日志**不含 query string**，所有正文输出前把 `scheme://…` 整段替换为 `[链接已隐藏]`，订阅地址、token 与节点 URI 不会进入日志与响应体；节点参数提示只输出参数名，不输出参数值
 
 ```text
 2026-11-08T10:11:12.345Z INFO GET /sub -> 200 (1258ms) 底模: dynamic
-2026-11-08T10:11:22.540Z ERROR GET /sub -> 504 (10001ms) 原因: 节点解析失败: 订阅拉取失败: timeout: global
+2026-11-08T10:11:22.540Z ERROR GET /sub -> 504 (30012ms) 原因: 节点解析失败: 订阅拉取失败: timeout: global
+2026-11-08T10:11:22.541Z DEBUG GET /sub 失败详情 阶段=节点与底模装配 耗时=[解密=1ms 载荷解析=0ms] 原因=节点解析失败: 订阅拉取失败: timeout: global
 ```
 
 ### 反回环直连规则
@@ -255,6 +256,8 @@ config_path
 | `SERVER_PRIVATE_KEY` | 是 | 32 字节 Hex，缺失则启动即失败 |
 | `PORT` | 否 | 缺省 8080，可被 `--port` 覆盖 |
 | `SING_BOX` | 否 | 内核可执行文件路径。缺省回落到 PATH 上的 `sing-box`。沙箱内内核不在 PATH 上，靠它定位（见 `justfile` 的 `sing_box_cmd`）；空值视作未设置 |
+| `UPSTREAM_TIMEOUT_SECS` | 否 | 订阅与远程底模的抓取超时（秒），缺省 30；非正整数启动即失败 |
+| `LOG_LEVEL` | 否 | `debug` / `info` / `warn` / `error`，缺省 `info`；非法值启动即失败 |
 
 ### 7.4 底模来源
 
@@ -346,6 +349,7 @@ Dockerfile                     内核基底 + alpine 运行层（COPY 预编译 
 | `scripts/sbtools-rs/src/main.rs` | CLI 入口与 `encode` / `server` / `trace` / `check` / `config` / `logs` / `keygen` / `version` 分派 |
 | `scripts/sbtools-rs/src/config.rs` | YAML 结构、校验、overlay 安全审查、公钥拉取、URL 组装与本地观测配置加载 |
 | `scripts/sbtools-rs/src/crypto.rs` | X25519 + HKDF + AES-GCM 加解密，私钥推导公钥 |
+| `scripts/sbtools-rs/src/settings.rs` | 运行期设置：上游超时与日志级别的环境变量解析 |
 | `scripts/sbtools-rs/src/server.rs` | HTTP 路由、载荷解析、装配编排 |
 | `scripts/sbtools-rs/src/kernel.rs` | 内核 CLI：定位 `sing-box`、各层 merge、离线 check |
 | `scripts/sbtools-rs/src/assemble.rs` | 节点解析、策略组展开、反回环规则生成 |

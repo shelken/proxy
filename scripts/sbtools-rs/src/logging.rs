@@ -4,10 +4,14 @@
 
 use regex::Regex;
 use std::sync::LazyLock;
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 日志级别，顺序即过滤阈值：低于当前级别的消息丢弃。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[repr(u8)]
 pub enum Level {
+    Debug,
     Info,
     Warn,
     Error,
@@ -16,11 +20,49 @@ pub enum Level {
 impl Level {
     fn as_str(self) -> &'static str {
         match self {
+            Level::Debug => "DEBUG",
             Level::Info => "INFO",
             Level::Warn => "WARN",
             Level::Error => "ERROR",
         }
     }
+}
+
+/// 当前阈值，由 `LOG_LEVEL` 在进程启动时设置一次。
+static THRESHOLD: AtomicU8 = AtomicU8::new(Level::Info as u8);
+
+/// 解析日志级别：未设置或空值用 info，非法值报错。
+///
+/// 不静默回退：`LOG_LEVEL=verbose` 这种拼写错误若被当成 info，
+/// 排查时会以为已经打开了详细日志。
+pub fn parse_level(raw: Option<&str>) -> Result<Level, String> {
+    match raw.map(str::trim) {
+        None | Some("") => Ok(Level::Info),
+        Some(value) => match value.to_ascii_lowercase().as_str() {
+            "debug" => Ok(Level::Debug),
+            "info" => Ok(Level::Info),
+            "warn" => Ok(Level::Warn),
+            "error" => Ok(Level::Error),
+            _ => Err(format!(
+                "LOG_LEVEL 非法: {value}（可选 debug|info|warn|error）"
+            )),
+        },
+    }
+}
+
+pub fn set_level(level: Level) {
+    THRESHOLD.store(level as u8, Ordering::Relaxed);
+}
+
+pub fn enabled(level: Level) -> bool {
+    level as u8 >= THRESHOLD.load(Ordering::Relaxed)
+}
+
+/// 从 `LOG_LEVEL` 初始化进程日志级别。
+pub fn init_from_env() -> Result<(), String> {
+    let level = parse_level(std::env::var("LOG_LEVEL").ok().as_deref())?;
+    set_level(level);
+    Ok(())
 }
 
 const HIDDEN_LINK: &str = "[链接已隐藏]";
@@ -74,7 +116,14 @@ pub fn format_line(now: SystemTime, level: Level, msg: &str) -> String {
 }
 
 pub fn log(level: Level, msg: &str) {
+    if !enabled(level) {
+        return;
+    }
     eprintln!("{}", format_line(SystemTime::now(), level, msg));
+}
+
+pub fn debug(msg: &str) {
+    log(Level::Debug, msg);
 }
 
 pub fn info(msg: &str) {
@@ -103,6 +152,26 @@ mod tests {
         );
         // 闰日
         assert_eq!(timestamp(at(1_709_251_199, 7)), "2024-02-29T23:59:59.007Z");
+    }
+
+    #[test]
+    fn level_parsing_accepts_documented_names_and_defaults_to_info() {
+        assert_eq!(parse_level(None).unwrap(), Level::Info);
+        assert_eq!(parse_level(Some("")).unwrap(), Level::Info);
+        assert_eq!(parse_level(Some("debug")).unwrap(), Level::Debug);
+        assert_eq!(parse_level(Some(" INFO ")).unwrap(), Level::Info);
+        assert_eq!(parse_level(Some("Warn")).unwrap(), Level::Warn);
+        assert_eq!(parse_level(Some("error")).unwrap(), Level::Error);
+        for bad in ["verbose", "trace", "0"] {
+            assert!(parse_level(Some(bad)).is_err(), "{bad} 应被拒");
+        }
+    }
+
+    #[test]
+    fn level_order_matches_filtering() {
+        assert!(Level::Debug < Level::Info);
+        assert!(Level::Info < Level::Warn);
+        assert!(Level::Warn < Level::Error);
     }
 
     #[test]
