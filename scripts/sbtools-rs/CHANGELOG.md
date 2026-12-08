@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.12](https://github.com/shelken/proxy/compare/v0.8.11...v0.8.12) - 2026-12-08
+
+### Added
+
+- *(sbtools)* make upstream timeout and log level configurable ([#207](https://github.com/shelken/proxy/pull/207))
+
 ## [0.8.11](https://github.com/shelken/proxy/compare/v0.8.10...v0.8.11) - 2026-12-07
 
 ### Other
