@@ -28,6 +28,40 @@ fn resolve_singbox_from(env_value: Option<std::ffi::OsString>) -> std::ffi::OsSt
     }
 }
 
+/// 内核调用失败：`brief` 进响应与常规日志，`detail` 保留完整 stderr，
+/// 只在 debug 级别日志里输出。截断只影响常规日志，排障时仍能看到全量报错。
+#[derive(Debug)]
+pub struct KernelError {
+    brief: String,
+    detail: String,
+}
+
+impl KernelError {
+    fn new(message: String) -> Self {
+        Self {
+            detail: message.clone(),
+            brief: message,
+        }
+    }
+
+    fn with_detail(brief: String, detail: String) -> Self {
+        Self { brief, detail }
+    }
+
+    /// 完整错误文本（含内核 stderr 全文），供 debug 日志使用。
+    pub fn detail(&self) -> &str {
+        &self.detail
+    }
+}
+
+impl std::fmt::Display for KernelError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.brief)
+    }
+}
+
+impl std::error::Error for KernelError {}
+
 /// 请求独立临时目录（进程唯一 + 请求序号），RAII 清理。
 struct TempMergeDir {
     path: PathBuf,
@@ -63,8 +97,8 @@ pub const LAYER_BASE: &str = "02-base";
 /// `layers` 是 `(文件名前缀, 内容)` 列表，**其名字的字典序决定合并顺序**：
 /// 数组按文件名字典序拼接、标量取字典序最前的那份（实测，与 `-c` 的 argv 顺序
 /// 无关）。调用方必须按期望优先级给出层名。
-pub fn merge_layers(layers: &[(&str, &Value)]) -> Result<String, String> {
-    let dir = TempMergeDir::create()?;
+pub fn merge_layers(layers: &[(&str, &Value)]) -> Result<String, KernelError> {
+    let dir = TempMergeDir::create().map_err(KernelError::new)?;
     run_singbox_merge_with(&resolve_singbox_binary(), &dir, layers)
 }
 
@@ -74,16 +108,17 @@ fn run_singbox_merge_with(
     bin: &std::ffi::OsStr,
     dir: &TempMergeDir,
     layers: &[(&str, &Value)],
-) -> Result<String, String> {
+) -> Result<String, KernelError> {
     // 层按文件名字典序生效，调用方必须已按期望顺序给出；这里只按序落盘。
     let mut args: Vec<String> = Vec::with_capacity(layers.len() * 2);
     for (name, value) in layers {
         let path = dir.path.join(format!("{name}.json"));
         std::fs::write(
             &path,
-            serde_json::to_vec_pretty(value).map_err(|e| format!("序列化 {name} 失败: {e}"))?,
+            serde_json::to_vec_pretty(value)
+                .map_err(|e| KernelError::new(format!("序列化 {name} 失败: {e}")))?,
         )
-        .map_err(|e| format!("写 {name} 失败: {e}"))?;
+        .map_err(|e| KernelError::new(format!("写 {name} 失败: {e}")))?;
         args.push("-c".into());
         args.push(path.display().to_string());
     }
@@ -94,14 +129,26 @@ fn run_singbox_merge_with(
         .arg(result_path.display().to_string())
         .args(&args)
         .output()
-        .map_err(|e| format!("启动内核失败（{}）: {e}", bin.to_string_lossy()))?;
+        .map_err(|e| KernelError::new(format!("启动内核失败（{}）: {e}", bin.to_string_lossy())))?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         let brief: String = stderr.lines().take(5).collect::<Vec<_>>().join("; ");
-        return Err(format!("内核 merge 失败: {brief}"));
+        let detail = if stderr.trim().is_empty() {
+            format!(
+                "内核 merge 失败: 退出码 {:?}，stderr 为空",
+                output.status.code()
+            )
+        } else {
+            format!("内核 merge 失败:\n{}", stderr.trim_end())
+        };
+        return Err(KernelError::with_detail(
+            format!("内核 merge 失败: {brief}"),
+            detail,
+        ));
     }
-    std::fs::read_to_string(&result_path).map_err(|e| format!("读取合并结果失败: {e}"))
+    std::fs::read_to_string(&result_path)
+        .map_err(|e| KernelError::new(format!("读取合并结果失败: {e}")))
 }
 
 /// 离线校验用：把 overlay 合并到底模上，返回合并结果 JSON。
@@ -114,7 +161,7 @@ pub fn merge_overlay(base: &Value, overlay: Option<&Value>) -> Result<Value, Str
         layers.push((LAYER_OVERLAY, ov));
     }
     layers.push((LAYER_BASE, base));
-    let text = merge_layers(&layers)?;
+    let text = merge_layers(&layers).map_err(|e| e.to_string())?;
     serde_json::from_str(&text).map_err(|e| format!("合并结果不是合法 JSON: {e}"))
 }
 
@@ -289,7 +336,8 @@ mod tests {
         let bad = std::ffi::OsString::from("/nonexistent/definitely-not-a-kernel");
         let err = run_singbox_merge_with(&bad, &dir, &layers).unwrap_err();
         assert!(
-            err.contains("/nonexistent/definitely-not-a-kernel"),
+            err.to_string()
+                .contains("/nonexistent/definitely-not-a-kernel"),
             "报错须含注入的内核路径，实际: {err}"
         );
     }
@@ -318,7 +366,7 @@ mod tests {
         let err = (0..20)
             .map(|_| run_singbox_merge_with(bad.as_os_str(), &dir, &layers).unwrap_err())
             .find(|e| {
-                let busy = e.contains("Text file busy");
+                let busy = e.to_string().contains("Text file busy");
                 if busy {
                     std::thread::sleep(std::time::Duration::from_millis(50));
                 }
@@ -326,8 +374,13 @@ mod tests {
             })
             .expect("重试后仍是文本文件忙");
         assert!(
-            err.contains("overlay 非法字段"),
+            err.to_string().contains("overlay 非法字段"),
             "应带上 stderr 摘要，实际: {err}"
+        );
+        assert!(
+            err.detail().contains("overlay 非法字段"),
+            "完整 stderr 应保留给 debug 日志，实际: {}",
+            err.detail()
         );
         let _ = std::fs::remove_dir_all(&script_dir);
     }

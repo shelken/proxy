@@ -27,12 +27,18 @@ mod node;
 mod paths;
 mod redact;
 mod server;
+mod settings;
 mod template;
 mod trace;
 
 use std::process::Command;
 
 fn main() {
+    if let Err(e) = logging::init_from_env() {
+        eprintln!("ERROR: {e}");
+        std::process::exit(1);
+    }
+
     let args: Vec<String> = std::env::args().skip(1).collect();
     let cmd = args.first().map(String::as_str);
     let rest: &[String] = args.get(1..).unwrap_or(&[]);
