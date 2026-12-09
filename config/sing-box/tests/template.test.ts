@@ -20,8 +20,11 @@ const CONFIG_DIR = resolve(import.meta.dir, "..");
 const PUBLISH_PREFIX = "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox";
 const settings = Bun.YAML.parse(readFileSync(join(CONFIG_DIR, "settings.yaml"), "utf8")) as {
   groups: Record<string, { options: string[]; default?: string }>;
-  rules: Array<{ name: string; source: string; to: string }>;
+  rules: Array<{ name?: string; source?: string; to?: string }>;
 };
+const ruleSetEntries = settings.rules.filter(
+  (r): r is { name: string; source: string; to: string } => Boolean(r.name && r.source),
+);
 
 // 内核 merge 的输出会省略默认值 `action: "route"`、
 // 把 default_domain_resolver 收成字符串，断言要对两种形态都成立。
@@ -301,10 +304,10 @@ describe("template.json structural verification", () => {
   test("DNS 层拦截引用的都是 settings 里的规则，且排在 FakeIP 之前", () => {
     const dnsRules = template.dns?.rules ?? [];
     const rejects = dnsRules.filter((r: { action?: string }) => r.action === "reject");
-    // 拦截的 -dns 伴生必须对应 settings 里的规则；DNS 拦截由 shared.yaml 固定，不随 to 变化
+    // 拦截的 -dns 伴生必须对应 settings 里的规则集条目
     for (const rule of rejects) {
       for (const tag of asArray((rule as { rule_set?: string | string[] }).rule_set)) {
-        const source = settings.rules.find((r) => r.name === tag.replace(/-dns$/, ""));
+        const source = ruleSetEntries.find((r) => r.name === tag.replace(/-dns$/, ""));
         expect(source).toBeDefined();
       }
     }
@@ -315,8 +318,21 @@ describe("template.json structural verification", () => {
     expect(rejects.some((r: { rule_set?: string | string[] }) => asArray(r.rule_set).includes("MyReject-dns"))).toBe(true);
   });
 
+  test("二跳代理 1024proxy.io 排在 sniff 之前，避免内层 Host 覆盖路由", () => {
+    const rules = template.route?.rules ?? [];
+    const sniffIdx = rules.findIndex((r: { action?: string }) => r.action === "sniff");
+    const proxyIdx = rules.findIndex(
+      (r: { domain_suffix?: string | string[]; outbound?: string }) =>
+        asArray(r.domain_suffix).includes("1024proxy.io") && r.outbound === "1024proxy",
+    );
+    expect(sniffIdx).toBeGreaterThan(-1);
+    expect(proxyIdx).toBeGreaterThan(-1);
+    expect(proxyIdx).toBeLessThan(sniffIdx);
+  });
+
   test("BT 仅按协议嗅探分流，默认直连而非固定出站", () => {
-    const sniffer = template.route?.rules?.[0]?.sniffer ?? [];
+    const sniffRule = (template.route?.rules ?? []).find((r: { action?: string }) => r.action === "sniff");
+    const sniffer = sniffRule?.sniffer ?? [];
     expect(sniffer).toContain("bittorrent");
 
     const rules = template.route?.rules ?? [];
@@ -345,8 +361,8 @@ describe("template.json structural verification", () => {
   });
 });
 
-// settings.yaml 是底模的唯一登记处：规则声明、匹配引用、分组与 DNS 伴生都从它生成。
-// 这里守生成的产物与 settings/shared 一致，以及固定机制（拦截/QUIC）没有被改坏。
+// settings.yaml 是底模的唯一主配置：规则声明、路由顺序、分组与 DNS 伴生都从它生成。
+// 这里守生成的产物与 settings 一致，以及固定机制（拦截/QUIC）没有被改坏。
 describe("settings.yaml → template.json 生成契约", () => {
   test("log 级别为 info", () => {
     expect(template.log).toEqual({ level: "info" });
@@ -355,8 +371,8 @@ describe("settings.yaml → template.json 生成契约", () => {
   test("声明唯一，且每个设置规则都有声明；非规则声明都是 -dns 伴生", () => {
     const declared = template.route.rule_set.map((rs: { tag: string }) => rs.tag);
     expect(new Set(declared).size).toBe(declared.length);
-    const names = new Set(settings.rules.map((r) => r.name));
-    for (const rule of settings.rules) expect(declared).toContain(rule.name);
+    const names = new Set(ruleSetEntries.map((r) => r.name));
+    for (const rule of ruleSetEntries) expect(declared).toContain(rule.name);
     for (const tag of declared) {
       if (names.has(tag)) continue;
       expect(tag.endsWith("-dns")).toBe(true);
@@ -366,7 +382,7 @@ describe("settings.yaml → template.json 生成契约", () => {
 
   test("声明的 URL：外部 .srs 原样，其余指向发布前缀且文件名已归一化", () => {
     const external = new Map(
-      settings.rules.filter((r) => /^https?:\/\//.test(r.source)).map((r) => [r.name, r.source]),
+      ruleSetEntries.filter((r) => /^https?:\/\//.test(r.source)).map((r) => [r.name, r.source]),
     );
     for (const rs of template.route.rule_set as Array<{ tag: string; url: string }>) {
       const url = new URL(rs.url);

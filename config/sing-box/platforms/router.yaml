@@ -1,8 +1,5 @@
-# router.yaml — 路由器（单臂旁路由）的完整模板，结构与 sing-box 的 JSON 一致。
-# 本网解析器（dns-lan）与部署域应答由设备 overlay 提供，本模板不写（ADR-0014）。
-# { $include: 名字 } 引入 shared.yaml 的共用段，settings.yaml 生成的段名字是 groups、rule-sets、services。
-
-log: { $include: log }
+# router.yaml — 仅声明路由器（单臂旁路由）相对 settings.yaml 的平台差异（ADR-0014）。
+# 本网解析器（dns-lan）与部署域应答由设备 overlay 提供，本文件不写。
 
 inbounds:
   - type: tun
@@ -23,30 +20,12 @@ inbounds:
   - { type: direct, tag: dns-in, listen: "::", listen_port: 53 }
 
 dns:
-  $include: dns-options
-  servers:
-    - { $include: dns-servers }
-  rules:
+  rules_prepend:
     - { domain_suffix: [ip.zstaticcdn.com], server: dns-direct-cn }
-    - { $include: dns-rules }
-
-http_clients:
-  - { $include: http-clients }
-
-experimental:
-  $include: experimental
-  clash_api: { external_controller: 0.0.0.0:9090 }
-
-outbounds:
-  - { $include: outbounds }
-  - { $include: groups }
 
 route:
-  $include: route-options
-  rules:
+  rules_prepend:
     - { inbound: [dns-in], action: hijack-dns }
-    - { $include: route-intake }
-    - { $include: route-policy }
-    - { $include: services }
-  rule_set:
-    - { $include: rule-sets }
+
+experimental:
+  clash_api: { external_controller: 0.0.0.0:9090 }

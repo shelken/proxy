@@ -27,7 +27,9 @@ rules:
 
 ## 常见操作
 
-- 加域名：改 `config/rules/custom/<规则>.yaml`
+- 加小规则（直接生效，不建文件、不等 CI）：直接在 `settings.yaml` 的 `rules` 对应位置写内联规则，例如 `{ domain_suffix: [1024proxy.io], to: 1024proxy }`；写在 `action: sniff` 前面可跳过嗅探
+- 加真实 DNS 解析白名单（不走 FakeIP）：在 `settings.yaml` 的 `dns.real_ip` 加一行域名后缀
+- 加大清单域名：改 `config/rules/custom/<规则>.yaml`
 - 引入一个现成的 `.srs`：在 `rules` 加一行，`source` 写链接，`to` 写去向，例如拦截写 `reject`
 - 新增分组：在 `groups` 加一项，再让规则的 `to` 指向它
 - 调整面板里分组的显示顺序：调整 `groups` 的书写顺序，`proxy` 总是排第一
@@ -43,7 +45,7 @@ just template-check    # 校验生成结果与源文件一致
 
 ## 注意
 
-- 平台模板与 `shared.yaml` 按名字引用部分规则（`Lan`、`MyReject`、`OculusTelemetry`）。删除或改名这些规则时构建会报错并点名规则，需要同时改 `shared.yaml`
+- `settings.yaml` 的 `dns.rules` 按名字引用部分 `-dns` 伴生规则（`Lan-dns`、`MyReject-dns`、`OculusTelemetry-dns`），删除或改名对应规则集时构建会报错并点名规则，需要同步调整 `dns.rules`
 - UDP 443 与 80（QUIC）一律 reject，不设国内直连豁免；所有 QUIC 流量降级 TCP（ADR-0008）
 - 没有匹配 `selfhost` 节点的订阅，直指 `selfhost` 的规则会由 sbtools 回退到 `proxy`
 - 底模结构与设计决策见 [ADR-0015](../adr/0015-settings-yaml-single-entry.md)

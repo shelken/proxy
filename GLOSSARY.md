@@ -16,8 +16,8 @@
 **底模**
 sing-box 配置的公共骨架，包含双入站、内网穿透、分流策略组与 route_exclude_address；服务端默认使用编译期内嵌版；客户端在 YAML 配 `template_url` 时改用下载的远端底模
 
-**平台模板与共用段**
-底模的输入：`config/sing-box/platforms/<角色>.yaml` 是各平台完整的 sing-box 模板，`shared.yaml` 是三端共用的段，`config/sing-box/settings.yaml` 是分组与分流；模板用 `$include` 引入共用段与 `settings.yaml` 生成的内容，由 `scripts/build-config.ts` 展开后交给 `sing-box merge`，产物是三份底模，见 `docs/adr/0015`
+**主配置与平台差异**
+底模的输入：`config/sing-box/settings.yaml` 是唯一主配置，按修改频率包含显式顺序路由（支持规则集与内联规则）、分组、DNS（FakeIP 与 `real_ip` 白名单）及固定底座；`config/sing-box/platforms/<角色>.yaml` 只声明各平台差异，由 `scripts/build-config.ts` 叠合后交给 `sing-box merge` 生成三份底模
 
 **iOS 底模**
 `platforms/ios.yaml` 这份模板用 iOS 入站，并自带 Tailscale 的 DNS、入站拒绝与路由，内嵌 Tailscale endpoint，使 iOS 单个 VPN 同时承载代理与内网访问
