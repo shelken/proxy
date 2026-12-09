@@ -1,4 +1,4 @@
-// Mac、iOS 与路由器底模共用同一份 settings.yaml 与 shared.yaml，各端都必须满足的顺序契约集中在这里，
+// Mac、iOS 与路由器底模共用同一份 settings.yaml，各端都必须满足的顺序契约集中在这里，
 // 由三份结构测试复用，变异验证也直接打这些函数，避免三处各写一份后口径漂移。
 import { expect } from "bun:test";
 
@@ -39,8 +39,10 @@ export const assertMyDirectAndProxyBeforeServices = (
   const mySelfhost = rules.findIndex(
     (r) => r.outbound === "selfhost" && asArray(r.rule_set).includes("MySelfhost"),
   );
+  const sniffIndex = rules.findIndex((r) => r.action === "sniff");
+  const start = sniffIndex >= 0 ? sniffIndex + 1 : 0;
   const firstService = rules.findIndex(
-    (r) => r.outbound !== undefined && serviceOutbounds.has(r.outbound),
+    (r, i) => i >= start && r.outbound !== undefined && serviceOutbounds.has(r.outbound),
   );
   expect(firstService).toBeGreaterThan(-1);
   // 各自独立判定：删掉一个自有清单不应放过另一个的顺序约束

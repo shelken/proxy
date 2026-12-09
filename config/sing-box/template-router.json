@@ -449,6 +449,10 @@
         "action": "hijack-dns"
       },
       {
+        "domain_suffix": "1024proxy.io",
+        "outbound": "1024proxy"
+      },
+      {
         "action": "sniff",
         "sniffer": [
           "http",
@@ -471,13 +475,23 @@
         "outbound": "direct"
       },
       {
-        "rule_set": [
-          "Advertising",
-          "Hijacking",
-          "MyReject",
-          "Privacy",
-          "OculusTelemetry"
-        ],
+        "rule_set": "Advertising",
+        "action": "reject"
+      },
+      {
+        "rule_set": "Hijacking",
+        "action": "reject"
+      },
+      {
+        "rule_set": "MyReject",
+        "action": "reject"
+      },
+      {
+        "rule_set": "Privacy",
+        "action": "reject"
+      },
+      {
+        "rule_set": "OculusTelemetry",
         "action": "reject"
       },
       {

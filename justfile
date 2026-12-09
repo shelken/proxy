@@ -45,8 +45,8 @@ export SING_BOX := sing_box_cmd
 
 # --- 生产底模装配与校验 ---
 # 单入口：一次重建 mac、iOS 与路由器三份底模。
-# 日常维护改 config/sing-box/settings.yaml（分组与分流）；共用的原生字段在 shared.yaml，
-# 各平台完整的模板在 platforms/，模板里用 $include 引入共用段，由 scripts/build-config.ts 展开。
+# 日常维护只改 config/sing-box/settings.yaml（分流、分组、DNS 与底座）；
+# 各平台差异在 platforms/{mac,ios,router}.yaml，由 scripts/build-config.ts 装配。
 # 开发时只跑这一条命令，无需记住各个产物各自怎么生成；
 # 结束时报告哪份产物发生了变化。语义校验在 just check-template。
 template-build:
@@ -62,7 +62,7 @@ template-build:
         fi
     done
 
-# 校验三份底模与 platforms/ + shared.yaml + settings.yaml 一致：重算一遍逐字节比对（CI 同口径）
+# 校验三份底模与 settings.yaml + platforms/ 一致：重算一遍逐字节比对（CI 同口径）
 template-check:
     bun scripts/build-config.ts --check
 
@@ -114,7 +114,7 @@ check-rust-fast:
 check-rust-test:
     cargo test --workspace --locked
 
-# sing-box 底模：settings.yaml + shared.yaml + platforms/ 与三份 template 一致 + 三端内核与废弃写法检查 + 模板测试
+# sing-box 底模：settings.yaml + platforms/ 与三份 template 一致 + 三端内核与废弃写法检查 + 模板测试
 check-template: template-check check-deprecated
     bun test config/sing-box/tests/template.test.ts config/sing-box/tests/ios-template.test.ts config/sing-box/tests/router-template.test.ts
 

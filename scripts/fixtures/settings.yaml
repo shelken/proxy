@@ -1,5 +1,57 @@
-# 固定测试夹具，勿当用户配置：以下分组与规则只服务回归，不随日常 settings.yaml 变更。
-# 自动测速组的公共字段，下面的地区组用 <<: *urltest 引用
+# 固定测试夹具，勿当用户配置：以下规则、分组、DNS 与底座只服务回归，不随日常 settings.yaml 变更。
+
+rules:
+  - { domain_suffix: [1024proxy.io], to: 1024proxy }
+  - { action: sniff, sniffer: [http, tls, quic, dns, bittorrent] }
+  - { protocol: dns, action: hijack-dns }
+  - { port: 53, action: hijack-dns }
+
+  - { ip_is_private: true, to: direct }
+  - { name: Advertising, source: geosite:category-ads-all, to: reject }
+  - { name: Hijacking, source: ./domains.yaml, to: reject }
+  - { name: MyReject, source: ./domains.yaml, to: reject }
+  - { name: Privacy, source: ./domains.yaml, to: reject }
+  - { name: OculusTelemetry, source: ./domains.yaml, to: reject }
+  - { network: udp, port: [443, 80], action: reject, no_drop: true }
+
+  - { clash_mode: direct, to: direct }
+  - { clash_mode: global, to: proxy }
+  - { protocol: bittorrent, to: torrent }
+  - { name: Download, source: ./domains.yaml, to: download }
+
+  - { name: MyDirect, source: ./domains.yaml, to: direct }
+  - { name: MyProxy, source: ./domains.yaml, to: proxy }
+
+  - { name: Gemini, source: ./domains.yaml, to: gemini }
+  - { name: OpenAI, source: ./domains.yaml, to: openai }
+  - { name: Anthropic, source: ./domains.yaml, to: anthropic }
+  - { name: Apple-AI, source: ./domains.yaml, to: appleai }
+  - { name: opencode, source: ./domains.yaml, to: opencode }
+  - { name: zai, source: ./domains.yaml, to: zai }
+  - { name: grok, source: ./domains.yaml, to: grok }
+  - { name: dev, source: ./domains.yaml, to: dev }
+  - { name: ptcg, source: ./domains.yaml, to: ptcg }
+  - { name: Japan, source: ./domains.yaml, to: japansite }
+  - { name: Adult, source: ./domains.yaml, to: adultnsfw }
+
+  - { name: Microsoft, source: geosite:microsoft, to: microsoft }
+  - { name: PayPal, source: geosite:paypal, to: paypal }
+  - { name: Apple, source: geosite:apple, to: apple }
+
+  - { name: Facebook, source: geosite:facebook, to: proxy }
+  - { name: Instagram, source: geosite:instagram, to: proxy }
+  - { name: Spotify, source: geosite:spotify, to: proxy }
+  - { name: Telegram, source: geosite:telegram, to: proxy }
+  - { name: TikTok, source: geosite:tiktok, to: proxy }
+  - { name: Twitter, source: geosite:twitter, to: proxy }
+  - { name: YouTube, source: geosite:youtube, to: proxy }
+
+  - { name: Lan, source: ./domains.yaml, to: direct }
+  - { name: MyCatchAll, source: ./domains.yaml, to: direct-cn }
+  - { name: ChinaMax, source: geosite:cn, to: direct-cn }
+  - { name: cftunnel, source: ./domains.yaml, to: direct-cn }
+  - { name: geoip-cn, source: geoip:cn, to: direct-cn }
+
 x-urltest: &urltest { type: urltest, url: http://www.gstatic.com/generate_204, interval: 10m0s, tolerance: 50 }
 
 groups:
@@ -13,154 +65,65 @@ groups:
   kr: { <<: *urltest, options: ["(?i)(KR|Korea|KOR|首尔|韩|韓)"] }
   torrent: { options: ["direct", "selfhost", "proxy"], default: direct }
   download: { options: ["selfhost", "proxy", "direct", ".*"], default: selfhost }
-  "gemini":
-    options: ["openai", "selfhost", "proxy", "(?i)(日本|川日|东京|大阪|JP|Japan)"]
-    default: "openai"
-  "openai":
-    options: ["selfhost", "proxy", "(?i)(港|日本|台湾|GPT|美)"]
-    default: "selfhost"
-  "anthropic":
-    options: ["openai", "selfhost", "(?i)(新加坡|坡|狮城|SG|Singapore|日本|川日|东京|大阪|泉日|埼玉|沪日|深日|JP|Japan)"]
-    default: "openai"
-  "appleai":
-    options: ["direct", "selfhost", "proxy"]
-    default: "selfhost"
-  "opencode":
-    options: ["proxy", "selfhost", ".*"]
-    default: "proxy"
-  "zai":
-    options: ["proxy", "selfhost", ".*"]
-    default: "proxy"
-  "grok":
-    options: ["proxy", "selfhost", ".*"]
-    default: "proxy"
-  "1024proxy":
-    options: ["proxy", "selfhost", "(?i)1024"]
-    default: "proxy"
-  "dev":
-    options: ["selfhost", "proxy", "(?i)(港|HK|Hong)"]
-    default: "selfhost"
-  "ptcg":
-    options: ["selfhost", "proxy", "direct", "(?i)(日本|JP)"]
-    default: "selfhost"
-  "japansite":
-    options: ["proxy", "selfhost", "(?i)(日本|川日|东京|大阪|JP|Japan)"]
-    default: "proxy"
-  "adultnsfw":
-    options: ["selfhost", "proxy", "direct", "(?i)(vps|hy2|港)"]
-    default: "selfhost"
-  "microsoft":
-    options: ["direct", "proxy"]
-    default: "direct"
-  "paypal":
-    options: ["direct", "proxy"]
-    default: "direct"
-  "apple":
-    options: ["direct", "proxy", "selfhost"]
-    default: "direct"
-rules:
-  - name: "Advertising"
-    source: "geosite:category-ads-all"
-    to: "reject"
-  - name: "Hijacking"
-    source: "./domains.yaml"
-    to: "reject"
-  - name: "MyReject"
-    source: "./domains.yaml"
-    to: "reject"
-  - name: "Privacy"
-    source: "./domains.yaml"
-    to: "reject"
-  - name: "OculusTelemetry"
-    source: "./domains.yaml"
-    to: "reject"
-  - name: "Download"
-    source: "./domains.yaml"
-    to: "download"
-  - name: "MyDirect"
-    source: "./domains.yaml"
-    to: "direct"
-  - name: "MyProxy"
-    source: "./domains.yaml"
-    to: "proxy"
-  - name: "Gemini"
-    source: "./domains.yaml"
-    to: "gemini"
-  - name: "OpenAI"
-    source: "./domains.yaml"
-    to: "openai"
-  - name: "Anthropic"
-    source: "./domains.yaml"
-    to: "anthropic"
-  - name: "Apple-AI"
-    source: "./domains.yaml"
-    to: "appleai"
-  - name: "opencode"
-    source: "./domains.yaml"
-    to: "opencode"
-  - name: "zai"
-    source: "./domains.yaml"
-    to: "zai"
-  - name: "grok"
-    source: "./domains.yaml"
-    to: "grok"
-  - name: "1024proxy"
-    source: "./domains.yaml"
-    to: "1024proxy"
-  - name: "dev"
-    source: "./domains.yaml"
-    to: "dev"
-  - name: "ptcg"
-    source: "./domains.yaml"
-    to: "ptcg"
-  - name: "Japan"
-    source: "./domains.yaml"
-    to: "japansite"
-  - name: "Adult"
-    source: "./domains.yaml"
-    to: "adultnsfw"
-  - name: "Microsoft"
-    source: "geosite:microsoft"
-    to: "microsoft"
-  - name: "PayPal"
-    source: "geosite:paypal"
-    to: "paypal"
-  - name: "Apple"
-    source: "geosite:apple"
-    to: "apple"
-  - name: "Facebook"
-    source: "geosite:facebook"
-    to: "proxy"
-  - name: "Instagram"
-    source: "geosite:instagram"
-    to: "proxy"
-  - name: "Spotify"
-    source: "geosite:spotify"
-    to: "proxy"
-  - name: "Telegram"
-    source: "geosite:telegram"
-    to: "proxy"
-  - name: "TikTok"
-    source: "geosite:tiktok"
-    to: "proxy"
-  - name: "Twitter"
-    source: "geosite:twitter"
-    to: "proxy"
-  - name: "YouTube"
-    source: "geosite:youtube"
-    to: "proxy"
-  - name: "Lan"
-    source: "./domains.yaml"
-    to: "direct"
-  - name: "MyCatchAll"
-    source: "./domains.yaml"
-    to: "direct-cn"
-  - name: "ChinaMax"
-    source: "geosite:cn"
-    to: "direct-cn"
-  - name: "cftunnel"
-    source: "./domains.yaml"
-    to: "direct-cn"
-  - name: "geoip-cn"
-    source: "geoip:cn"
-    to: "direct-cn"
+  gemini: { options: ["openai", "selfhost", "proxy", "(?i)(日本|川日|东京|大阪|JP|Japan)"], default: "openai" }
+  openai: { options: ["selfhost", "proxy", "(?i)(港|日本|台湾|GPT|美)"], default: "selfhost" }
+  anthropic: { options: ["openai", "selfhost", "(?i)(新加坡|坡|狮城|SG|Singapore|日本|川日|东京|大阪|泉日|埼玉|沪日|深日|JP|Japan)"], default: "openai" }
+  appleai: { options: ["direct", "selfhost", "proxy"], default: "selfhost" }
+  opencode: { options: ["proxy", "selfhost", ".*"], default: "proxy" }
+  zai: { options: ["proxy", "selfhost", ".*"], default: "proxy" }
+  grok: { options: ["proxy", "selfhost", ".*"], default: "proxy" }
+  "1024proxy": { options: ["proxy", "selfhost", "(?i)1024"], default: "proxy" }
+  dev: { options: ["selfhost", "proxy", "(?i)(港|HK|Hong)"], default: "selfhost" }
+  ptcg: { options: ["selfhost", "proxy", "direct", "(?i)(日本|JP)"], default: "selfhost" }
+  japansite: { options: ["proxy", "selfhost", "(?i)(日本|川日|东京|大阪|JP|Japan)"], default: "proxy" }
+  adultnsfw: { options: ["selfhost", "proxy", "direct", "(?i)(vps|hy2|港)"], default: "selfhost" }
+  microsoft: { options: ["direct", "proxy"], default: "direct" }
+  paypal: { options: ["direct", "proxy"], default: "direct" }
+  apple: { options: ["direct", "proxy", "selfhost"], default: "direct" }
+
+dns:
+  real_ip:
+    - ooooo.space
+    - yoooo.xyz
+  servers:
+    - { type: https, tag: dns-direct-cn, server: 223.5.5.5, tls: { enabled: true, server_name: dns.alidns.com } }
+    - { type: https, tag: dns-proxy, server: 1.1.1.1, detour: dns-auto, tls: { enabled: true, server_name: cloudflare-dns.com } }
+    - { type: fakeip, tag: dns-fakeip, inet4_range: 198.18.0.0/15 }
+  final: dns-proxy
+  strategy: prefer_ipv4
+  optimistic: true
+  rules:
+    - { rule_set: [MyReject-dns, OculusTelemetry-dns], action: reject }
+    - { domain: [local], action: predefined }
+    - { rule_set: [Lan-dns], server: dns-lan, disable_optimistic_cache: true }
+    - { clash_mode: direct, server: dns-lan }
+    - { query_type: [PTR], server: dns-lan }
+    - { query_type: [A, AAAA], server: dns-fakeip }
+
+base:
+  log: { level: info }
+  http_clients:
+    - { tag: rule-set-dl, detour: rule-set-dl-group }
+  experimental:
+    clash_api: { external_controller: 127.0.0.1:9090, external_ui: ui, default_mode: rule }
+    cache_file: { enabled: true, path: cache.db, store_fakeip: true, store_dns: true }
+  outbounds:
+    - { type: direct, tag: direct }
+    - { type: direct, tag: direct-cn, domain_resolver: dns-direct-cn }
+    - type: urltest
+      tag: dns-auto
+      outbounds: ["(?i)(vps|hy2|selfhost)", "(?i)(港|HK|Hong)", "(?i)(日本|川日|东京|大阪|泉日|埼玉|沪日|深日|JP|Japan)", "(?i)(新加坡|坡|狮城|SG|Singapore)"]
+      url: https://www.gstatic.com/generate_204
+      interval: 5m
+      tolerance: 100
+    - type: urltest
+      tag: rule-set-dl-group
+      outbounds: ["(?i)anytls", ".*"]
+      url: https://www.gstatic.com/generate_204
+      interval: 30m
+      tolerance: 50
+  route:
+    auto_detect_interface: true
+    final: proxy
+    default_domain_resolver: { server: dns-lan }
+    default_http_client: rule-set-dl

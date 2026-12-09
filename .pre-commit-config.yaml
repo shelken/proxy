@@ -19,7 +19,7 @@ repos:
         language: system
         files: ^(scripts/sbtools-rs/(src/|tests/|build\.rs$|Cargo\.toml$)|Cargo\.(toml|lock)$)
         pass_filenames: false
-      # 底模与装配器：settings/shared/platforms 与三份 template 一致 + 结构 check + 废弃写法 + 模板测试
+      # 底模与装配器：settings/platforms 与三份 template 一致 + 结构 check + 废弃写法 + 模板测试
       - id: check-template
         name: sing-box 底模检查
         entry: just check-template
@@ -44,5 +44,5 @@ repos:
         name: 底模生成器单测
         entry: just check-build-config
         language: system
-        files: ^(scripts/fixtures/|scripts/(build-config|settings)(\.test)?\.ts$|config/sing-box/(shared\.yaml|platforms/|tests/lib/contracts\.ts))
+        files: ^(scripts/fixtures/|scripts/(build-config|settings)(\.test)?\.ts$|config/sing-box/(platforms/|tests/lib/contracts\.ts))
         pass_filenames: false

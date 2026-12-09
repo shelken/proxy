@@ -1,12 +1,11 @@
 #!/usr/bin/env bun
-// 三份底模装配：platforms/*.yaml 是各平台完整的 sing-box 模板（YAML，结构与 JSON 一致），
-// 共用的部分在 shared.yaml、你的分组与分流在 settings.yaml，模板里用 $include 引入。
-// 本文件把 $include 展开成完整配置，再交给官方 sing-box merge 规范化后写出 JSON。
+// 三份底模装配：主配置 settings.yaml + 极薄平台差异 platforms/*.yaml → 官方 sing-box merge 写出 JSON。
+// 零 $include、零隐式认领：settings.yaml 里的 rules 顺序就是最终路由顺序。
 
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chain, destinations, loadSettings, loadShared, RULES_URL, singBoxCommand, type Settings, type Shared } from "./settings.ts";
+import { loadSettings, RULES_URL, singBoxCommand, type Settings } from "./settings.ts";
 
 const CONFIG = join(import.meta.dir, "../config/sing-box");
 const OUTPUTS: Record<string, string> = {
@@ -19,69 +18,40 @@ export type Role = keyof typeof OUTPUTS;
 type Rec = Record<string, any>;
 export type Doc = Rec;
 
-const rulesUrl = (artifact: string) => `${RULES_URL}/${artifact}.srs`;
-
-/**
- * 解析平台与 shared.yaml 里的 rule_set，这是模板引入 settings.yaml 的地方：
- * - 写规则名：引用那条规则，DNS 里还可以写它的 -dns 伴生；规则送往的 outbound 必须在它的去向链上
- * - 写去向名（reject、download、direct……）：引入 settings.yaml 里去向落在它的全部规则
- * 传入 claimed 时（路由规则），不带 invert 的去向名引入的规则记入 claimed，不再追加到服务段。
- * logical 规则的子规则同样检查，但不认领。
- */
-function resolveRuleSets(rules: Rec[], settings: Settings, shared: Shared, companions: Set<string>, claimed?: Set<string>): Rec[] {
-  const dests = destinations(shared, settings.groups);
-  return rules.map((rule) => {
-    const children = Array.isArray(rule.rules) ? resolveRuleSets(rule.rules, settings, shared, companions) : undefined;
-    if (rule.rule_set === undefined) return children ? { ...rule, rules: children } : rule;
-    const names = ([rule.rule_set].flat() as string[]).flatMap((tag) => {
-      const own = settings.byName.get(tag);
-      if (own) {
-        if (dests.has(tag)) throw new Error(`rule_set 里的 ${tag} 既是规则名又是去向名，请改规则名`);
-        if (rule.outbound && !rule.invert && !chain(own, settings, shared).includes(rule.outbound)) {
-          throw new Error(`规则 ${tag} 的去向是 ${own.to}，但模板把它直接送往 ${rule.outbound}`);
-        }
-        return [tag];
-      }
-      if (tag.endsWith("-dns") && settings.byName.get(tag.slice(0, -4))?.companion) {
-        companions.add(tag.slice(0, -4));
-        return [tag];
-      }
-      if (!dests.has(tag)) throw new Error(`rule_set 里的 ${tag} 既不是 settings.yaml 的规则名，也不是去向名`);
-      const hit = settings.rules.filter((r) => chain(r, settings, shared).includes(tag)).map((r) => r.name);
-      if (claimed && !rule.invert) hit.forEach((n) => claimed.add(n));
-      return hit;
-    });
-    return names.length ? { ...rule, rule_set: names } : null;
-  }).filter((r): r is Rec => r !== null);
+export interface PlatformDiff {
+  inbounds: Rec[];
+  endpoints?: Rec[];
+  dns?: {
+    servers_prepend?: Rec[];
+    rules_prepend?: Rec[];
+  };
+  route?: {
+    rules_prepend?: Rec[];
+    rules_after_hijack_dns?: Rec[];
+  };
+  experimental?: Rec;
 }
 
-const ruleSetBlock = (tag: string, url: string) => ({ type: "remote", tag, format: "binary", url, update_interval: "1d" });
+const rulesUrl = (artifact: string) => `${RULES_URL}/${artifact}.srs`;
+const ruleSetBlock = (tag: string, url: string) => ({
+  type: "remote",
+  tag,
+  format: "binary",
+  url,
+  update_interval: "1d",
+});
 
-const isInclude = (x: unknown): x is { $include: string } =>
-  typeof x === "object" && x !== null && !Array.isArray(x) && Object.keys(x).length === 1 && "$include" in x;
 const isObject = (x: unknown): x is Rec => typeof x === "object" && x !== null && !Array.isArray(x);
 
-const deepMerge = (defaults: Rec, overrides: Rec): Rec =>
-  Object.fromEntries(
-    [...new Set([...Object.keys(defaults), ...Object.keys(overrides)])].map((k) => [
+const mergeObjects = (base: Rec, overrides?: Rec): Rec => {
+  if (!overrides) return { ...base };
+  return Object.fromEntries(
+    [...new Set([...Object.keys(base), ...Object.keys(overrides)])].map((k) => [
       k,
-      isObject(defaults[k]) && isObject(overrides[k]) ? deepMerge(defaults[k], overrides[k]) : (overrides[k] ?? defaults[k]),
+      isObject(base[k]) && isObject(overrides[k]) ? mergeObjects(base[k], overrides[k]) : (overrides[k] ?? base[k]),
     ]),
   );
-
-/**
- * 展开 $include：数组里的 { $include: 名字 } 换成那一段的全部元素；对象里的 `$include: 名字`
- * 把那一段的字段并进来，本地写的同名字段优先。名字不在 frags 里的原样保留，留给下一轮。
- */
-function include(node: any, frags: Rec): any {
-  if (Array.isArray(node)) {
-    return node.flatMap((x) => (isInclude(x) && x.$include in frags ? include(frags[x.$include], frags) : [include(x, frags)]));
-  }
-  if (!isObject(node)) return node;
-  const { $include, ...rest } = node;
-  const own = Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, include(v, frags)]));
-  return typeof $include === "string" && $include in frags ? deepMerge(include(frags[$include], frags), own) : node.$include ? { $include, ...own } : own;
-}
+};
 
 const TARGET_MATCH_KEYS = [
   "domain",
@@ -122,41 +92,109 @@ export function assertNoImplicitAndRules(doc: Doc): void {
   checkRuleListNoImplicitAnd(doc.rules, "rules");
 }
 
-/** 平台模板展开 shared.yaml 的共用段，再展开 settings.yaml 生成的 groups、rule-sets、services。 */
-export function assemble(settings: Settings, shared: Shared, platform: Doc) {
-  const doc = include(platform, shared);
-  const claimed = new Set<string>();
-  const companions = new Set<string>();
-  doc.route.rules = resolveRuleSets(doc.route.rules, settings, shared, companions, claimed);
-  doc.dns.rules = resolveRuleSets(doc.dns.rules, settings, shared, companions);
-  const result = include(doc, {
-    groups: Object.entries(settings.groups).map(([tag, { options, ...native }]) => {
-      const type = native.type ?? "selector";
-      return {
-        type,
-        tag,
-        outbounds: options,
-        ...(type === "selector" ? { interrupt_exist_connections: true } : {}),
-        ...native,
-      };
-    }),
-    "rule-sets": [
-      ...[...companions].map((n) => ruleSetBlock(`${n}-dns`, rulesUrl(`${settings.byName.get(n)!.artifact}-dns`))),
-      ...settings.rules.map((r) => ruleSetBlock(r.name, r.kind === "url" ? r.source : rulesUrl(r.artifact))),
-    ],
-    services: settings.rules
-      .filter((r) => !claimed.has(r.name))
-      .map((r) => ({ rule_set: [r.name], action: "route", outbound: r.to })),
-  });
-  assertNoImplicitAndRules(result);
-  return result;
+/** 校验并收集 DNS 规则中引用的 rule_set（含 `-dns` 域名版伴生）。 */
+function collectDnsRuleSets(rules: Rec[], settings: Settings, companions: Set<string>): void {
+  for (const rule of rules) {
+    if (Array.isArray(rule.rules)) collectDnsRuleSets(rule.rules, settings, companions);
+    if (rule.rule_set === undefined) continue;
+    for (const tag of [rule.rule_set].flat() as string[]) {
+      if (settings.byName.has(tag)) continue;
+      if (tag.endsWith("-dns")) {
+        const baseName = tag.slice(0, -4);
+        if (settings.byName.get(baseName)?.companion) {
+          companions.add(baseName);
+          continue;
+        }
+      }
+      throw new Error(`dns.rules 引用的 rule_set "${tag}" 未在 settings.yaml 的 rules 中登记`);
+    }
+  }
 }
 
-/** 展开后交给官方 sing-box merge 规范化并写出 target。 */
-export async function mergeTo(target: string, shared: Shared, platform: Doc, settings: Settings): Promise<void> {
+/** 将 settings.dns.real_ip 展开成规则，插在 Lan-dns / clash_mode / dns-fakeip 之前。 */
+function expandRealIpRules(dnsRules: Rec[], realIp: string[]): Rec[] {
+  const out = dnsRules.map((r) => ({ ...r }));
+  if (realIp.length === 0) return out;
+  const realIpRule = {
+    domain_suffix: [...realIp],
+    server: "dns-lan",
+    disable_optimistic_cache: true,
+  };
+  let insertAt = out.findIndex((r) => [r.rule_set].flat().includes("Lan-dns"));
+  if (insertAt < 0) insertAt = out.findIndex((r) => r.clash_mode !== undefined);
+  if (insertAt < 0) insertAt = out.findIndex((r) => r.server === "dns-fakeip");
+  if (insertAt < 0) out.push(realIpRule);
+  else out.splice(insertAt, 0, realIpRule);
+  return out;
+}
+
+/** 将主配置 settings.yaml 与平台差异叠合成完整的 sing-box 配置对象。 */
+export function assemble(settings: Settings, platform: PlatformDiff): Doc {
+  const companions = new Set<string>();
+  const dnsRules = [
+    ...(platform.dns?.rules_prepend ?? []),
+    ...expandRealIpRules(settings.dns.rules, settings.dns.real_ip),
+  ];
+  collectDnsRuleSets(dnsRules, settings, companions);
+
+  const routeRules = [...settings.routeRules];
+  const afterHijack = platform.route?.rules_after_hijack_dns ?? [];
+  if (afterHijack.length > 0) {
+    let lastHijack = -1;
+    for (let i = 0; i < routeRules.length; i++) {
+      if (routeRules[i].action === "hijack-dns") lastHijack = i;
+    }
+    if (lastHijack < 0) throw new Error("settings.yaml 的 rules 缺少 hijack-dns 规则，无法插入 rules_after_hijack_dns");
+    routeRules.splice(lastHijack + 1, 0, ...afterHijack);
+  }
+  const finalRouteRules = [...(platform.route?.rules_prepend ?? []), ...routeRules];
+
+  const groups = Object.entries(settings.groups).map(([tag, { options, ...native }]) => {
+    const type = native.type ?? "selector";
+    return {
+      type,
+      tag,
+      outbounds: options,
+      ...(type === "selector" ? { interrupt_exist_connections: true } : {}),
+      ...native,
+    };
+  });
+
+  const ruleSet = [
+    ...[...companions].map((n) => ruleSetBlock(`${n}-dns`, rulesUrl(`${settings.byName.get(n)!.artifact}-dns`))),
+    ...settings.rules.map((r) => ruleSetBlock(r.name, r.kind === "url" ? r.source : rulesUrl(r.artifact))),
+  ];
+
+  const doc: Doc = {
+    log: settings.base.log,
+    inbounds: platform.inbounds,
+    ...(platform.endpoints ? { endpoints: platform.endpoints } : {}),
+    dns: {
+      servers: [...(platform.dns?.servers_prepend ?? []), ...settings.dns.servers],
+      rules: dnsRules,
+      final: settings.dns.final,
+      ...(settings.dns.strategy !== undefined ? { strategy: settings.dns.strategy } : {}),
+      ...(settings.dns.optimistic !== undefined ? { optimistic: settings.dns.optimistic } : {}),
+    },
+    http_clients: settings.base.http_clients,
+    experimental: mergeObjects(settings.base.experimental, platform.experimental),
+    outbounds: [...settings.base.outbounds, ...groups],
+    route: {
+      ...settings.base.route,
+      rules: finalRouteRules,
+      rule_set: ruleSet,
+    },
+  };
+
+  assertNoImplicitAndRules(doc);
+  return doc;
+}
+
+/** 装配后交给官方 sing-box merge 规范化并写出 target。 */
+export async function mergeTo(target: string, platform: PlatformDiff, settings: Settings): Promise<void> {
   const dir = await mkdtemp(join(tmpdir(), "sing-box-input-"));
   try {
-    await writeFile(join(dir, "00-template.json"), JSON.stringify(assemble(settings, shared, platform), null, 2) + "\n");
+    await writeFile(join(dir, "00-template.json"), JSON.stringify(assemble(settings, platform), null, 2) + "\n");
     const proc = Bun.spawn([...singBoxCommand(), "merge", target, "-C", dir], {
       stdin: "ignore",
       stdout: "ignore",
@@ -169,8 +207,8 @@ export async function mergeTo(target: string, shared: Shared, platform: Doc, set
   }
 }
 
-const readPlatform = async (role: Role) =>
-  Bun.YAML.parse(await Bun.file(join(CONFIG, "platforms", `${role}.yaml`)).text()) as Doc;
+export const readPlatform = async (role: Role) =>
+  Bun.YAML.parse(await Bun.file(join(CONFIG, "platforms", `${role}.yaml`)).text()) as PlatformDiff;
 
 function firstDiff(a: Uint8Array, b: Uint8Array): string | null {
   if (a.length === b.length && a.every((v, i) => v === b[i])) return null;
@@ -182,8 +220,7 @@ function firstDiff(a: Uint8Array, b: Uint8Array): string | null {
 }
 
 if (import.meta.main) {
-  const shared = loadShared();
-  const settings = loadSettings(shared);
+  const settings = loadSettings();
   const check = Bun.argv.includes("--check");
 
   const results = await Promise.all(
@@ -192,7 +229,7 @@ if (import.meta.main) {
       const work = await mkdtemp(join(tmpdir(), "sing-box-build-"));
       const target = check ? join(work, "template.json") : join(CONFIG, OUTPUTS[role]);
       try {
-        await mergeTo(target, shared, platform, settings);
+        await mergeTo(target, platform, settings);
         if (!check) return { role, failed: false, line: `${OUTPUTS[role]}: 已生成` };
         const diff = firstDiff(await Bun.file(target).bytes(), await Bun.file(join(CONFIG, OUTPUTS[role])).bytes());
         return diff
