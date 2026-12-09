@@ -49,6 +49,12 @@ export interface BaseConfig {
   route: Rec;
 }
 
+export interface Proxy1024Config {
+  attachGroups: Set<string>;
+  outbounds: Rec[];
+  tags: string[];
+}
+
 export interface Settings {
   groups: Record<string, Group>;
   /** 所有需要声明/编译的规则集条目（含 name + source） */
@@ -56,6 +62,7 @@ export interface Settings {
   byName: Map<string, Rule>;
   /** 完整路由规则（按 settings.yaml 原始顺序，含规则集与内联规则） */
   routeRules: Rec[];
+  proxy1024?: Proxy1024Config;
   dns: DnsConfig;
   base: BaseConfig;
 }
@@ -121,6 +128,150 @@ function classify(source: string, at: string): RuleKind {
   return "local";
 }
 
+function parseProxy1024(
+  raw: any,
+  groups: Record<string, Group>,
+  baseOutbounds: Array<{ tag: string; type?: string; outbounds?: unknown } & Rec>,
+): Proxy1024Config | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error("settings.yaml: proxy1024 必须是对象");
+  }
+  const baseTags = new Set(baseOutbounds.map((o) => o.tag));
+  const detour = raw.detour;
+  if (typeof detour !== "string" || !detour || (!baseTags.has(detour) && !(detour in groups))) {
+    throw new Error(`settings.yaml: proxy1024.detour "${detour}" 必须是已声明的出站或分组`);
+  }
+  const defaultServer = raw.server ?? "hk.1024proxy.io";
+  if (typeof defaultServer !== "string" || !defaultServer) {
+    throw new Error("settings.yaml: proxy1024.server 必须是非空字符串");
+  }
+  const defaultPort = raw.port ?? 3000;
+  if (!Number.isInteger(defaultPort) || defaultPort < 1 || defaultPort > 65535) {
+    throw new Error(`settings.yaml: proxy1024.port 非法: ${defaultPort}`);
+  }
+  const defaultSid = raw.sticky?.sid ?? "sticky";
+  if (typeof defaultSid !== "string" || !defaultSid) {
+    throw new Error("settings.yaml: proxy1024.sticky.sid 必须是非空字符串");
+  }
+  const defaultTime = raw.sticky?.time ?? 30;
+  if (!Number.isInteger(defaultTime) || defaultTime < 1 || defaultTime > 120) {
+    throw new Error(`settings.yaml: proxy1024.sticky.time 必须是 1-120 的整数，当前: ${defaultTime}`);
+  }
+
+  const attachList = raw.attach_groups ?? [];
+  if (!Array.isArray(attachList)) {
+    throw new Error("settings.yaml: proxy1024.attach_groups 必须是数组");
+  }
+  const attachGroups = new Set<string>();
+  for (const g of attachList) {
+    if (typeof g !== "string" || !(g in groups)) {
+      throw new Error(`settings.yaml: proxy1024.attach_groups 含未定义分组 "${g}"`);
+    }
+    const groupType = groups[g].type ?? "selector";
+    if (groupType === "urltest") {
+      throw new Error(`settings.yaml: proxy1024.attach_groups 禁止包含 urltest 分组 "${g}"（测速会消耗住宅流量）`);
+    }
+    if (g === detour || g === "selfhost") {
+      throw new Error(`settings.yaml: proxy1024.attach_groups 禁止包含前置跳板组 "${g}"（会造成依赖成环）`);
+    }
+    attachGroups.add(g);
+  }
+
+  if (!Array.isArray(raw.profiles) || raw.profiles.length === 0) {
+    throw new Error("settings.yaml: proxy1024.profiles 必须是非空数组");
+  }
+
+  const outbounds: Rec[] = [];
+  const tags: string[] = [];
+  const seenTags = new Set<string>([...baseTags, ...Object.keys(groups)]);
+
+  for (const [i, p] of raw.profiles.entries()) {
+    const at = `proxy1024.profiles[${i}]`;
+    if (!p || typeof p !== "object" || Array.isArray(p)) {
+      throw new Error(`settings.yaml: ${at} 必须是对象`);
+    }
+    if (typeof p.region !== "string" || !/^[A-Za-z]{2}$/.test(p.region)) {
+      throw new Error(`settings.yaml: ${at}.region 必须是两位国家码（如 US/JP/HK），当前: ${p.region}`);
+    }
+    const regionUpper = p.region.toUpperCase();
+    const regionLower = p.region.toLowerCase();
+    const modes: string[] = p.modes ?? ["random"];
+    if (!Array.isArray(modes) || modes.length === 0) {
+      throw new Error(`settings.yaml: ${at}.modes 必须是非空数组`);
+    }
+    if (p.tag !== undefined && modes.length > 1) {
+      throw new Error(`settings.yaml: ${at} 指定了多个 modes，不能同时固定单个 tag`);
+    }
+
+    const server = p.server ?? defaultServer;
+    const port = p.port ?? defaultPort;
+    const nodeDetour = p.detour ?? detour;
+    if (typeof server !== "string" || !server) throw new Error(`settings.yaml: ${at}.server 非法`);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`settings.yaml: ${at}.port 非法`);
+    if (typeof nodeDetour !== "string" || (!baseTags.has(nodeDetour) && !(nodeDetour in groups))) {
+      throw new Error(`settings.yaml: ${at}.detour "${nodeDetour}" 无效`);
+    }
+
+    const seenModes = new Set<string>();
+    for (const mode of modes) {
+      if (mode !== "random" && mode !== "sticky") {
+        throw new Error(`settings.yaml: ${at}.modes 仅支持 random 或 sticky，当前: ${mode}`);
+      }
+      if (seenModes.has(mode)) {
+        throw new Error(`settings.yaml: ${at}.modes 含重复项: ${mode}`);
+      }
+      seenModes.add(mode);
+
+      const tag = p.tag ?? (mode === "sticky" ? `1024-${regionLower}-sticky` : `1024-${regionLower}`);
+      if (seenTags.has(tag)) {
+        throw new Error(`settings.yaml: proxy1024 生成的节点 tag 冲突: ${tag}`);
+      }
+      seenTags.add(tag);
+
+      let username = `\${1024_USER}-region-${regionUpper}`;
+      if (typeof p.state === "string" && p.state) username += `-st-${p.state}`;
+      if (typeof p.city === "string" && p.city) username += `-city-${p.city}`;
+      if (mode === "sticky") {
+        const sidRaw = p.sid ?? defaultSid;
+        const timeVal = p.time ?? defaultTime;
+        if (typeof sidRaw !== "string" || !sidRaw) throw new Error(`settings.yaml: ${at}.sid 非法`);
+        if (!Number.isInteger(timeVal) || timeVal < 1 || timeVal > 120) {
+          throw new Error(`settings.yaml: ${at}.time 必须是 1-120 的整数`);
+        }
+        const sidToken = sidRaw === "auto" ? "${1024_SID}" : sidRaw;
+        username += `-sid-${sidToken}-t-${timeVal}`;
+      }
+
+      tags.push(tag);
+      outbounds.push({
+        type: "socks",
+        tag,
+        server,
+        server_port: port,
+        version: "5",
+        username,
+        password: "${1024_PASS}",
+        detour: nodeDetour,
+      });
+    }
+  }
+
+  const tagSet = new Set(tags);
+  for (const [gName, g] of Object.entries(groups)) {
+    if (g.type === "urltest" && g.options.some((o) => tagSet.has(o))) {
+      throw new Error(`settings.yaml: urltest 分组 "${gName}" 禁止引用 1024proxy 节点`);
+    }
+  }
+  for (const ob of baseOutbounds) {
+    if (ob.type === "urltest" && Array.isArray(ob.outbounds) && ob.outbounds.some((o) => typeof o === "string" && tagSet.has(o))) {
+      throw new Error(`settings.yaml: urltest 出站 "${ob.tag}" 禁止引用 1024proxy 节点`);
+    }
+  }
+
+  return { attachGroups, outbounds, tags };
+}
+
 function toRouteAction(to: string): Rec {
   return to === "reject" ? { action: "reject" } : { action: "route", outbound: to };
 }
@@ -166,7 +317,8 @@ export function loadSettings(path = join(CONFIG_DIR, "settings.yaml")): Settings
     groups[name] = value;
   }
 
-  const dests = new Set<string>(["reject", ...baseTags, ...Object.keys(groups)]);
+  const proxy1024 = parseProxy1024(parsed.proxy1024, groups, baseOutbounds);
+  const dests = new Set<string>(["reject", ...baseTags, ...Object.keys(groups), ...(proxy1024?.tags ?? [])]);
 
   const dnsRaw = parsed.dns;
   if (!dnsRaw || typeof dnsRaw !== "object" || Array.isArray(dnsRaw)) {
@@ -254,6 +406,7 @@ export function loadSettings(path = join(CONFIG_DIR, "settings.yaml")): Settings
     rules,
     byName: new Map(rules.map((r) => [r.name, r])),
     routeRules,
+    ...(proxy1024 ? { proxy1024 } : {}),
     dns: {
       real_ip: realIp,
       servers: dnsRaw.servers,

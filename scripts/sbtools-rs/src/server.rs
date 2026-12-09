@@ -96,7 +96,7 @@ fn assemble_base(
     payload: &Payload,
     upstream_timeout: Duration,
 ) -> Result<(Value, Option<Value>, template::TemplateSource), String> {
-    let nodes = assemble::collect_nodes(&payload.subs, &payload.nodes, |url| {
+    let sources = assemble::collect_sources(&payload.subs, &payload.nodes, |url| {
         fetch_subscription_bounded(url, upstream_timeout)
     })
     .map_err(|e| format!("节点解析失败: {e}"))?;
@@ -106,13 +106,14 @@ fn assemble_base(
     let direct_tag = assemble::direct_outbound_tag(&tpl)
         .unwrap_or("direct")
         .to_string();
-    let direct_rules = assemble::generate_node_direct_rules(&nodes, &direct_tag);
+    let direct_rules = assemble::generate_node_direct_rules(&sources.nodes, &direct_tag);
     let direct_layer =
         (!direct_rules.is_empty()).then(|| json!({"route": {"rules": direct_rules}}));
     if let Some(layer) = direct_layer.as_ref() {
         assemble::validate_no_implicit_and_rules(layer)?;
     }
-    assemble::finalize(&mut tpl, nodes).map_err(|e| format!("策略组装配失败: {e}"))?;
+    assemble::finalize(&mut tpl, sources.nodes, sources.proxy1024.as_ref())
+        .map_err(|e| format!("策略组装配失败: {e}"))?;
     assemble::validate_no_implicit_and_rules(&tpl)?;
     Ok((tpl, direct_layer, source))
 }

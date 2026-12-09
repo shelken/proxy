@@ -179,6 +179,146 @@
       "tolerance": 50
     },
     {
+      "type": "socks",
+      "tag": "1024-us",
+      "detour": "1024proxy",
+      "server": "hk.1024proxy.io",
+      "server_port": 3000,
+      "version": "5",
+      "username": "${1024_USER}-region-US",
+      "password": "${1024_PASS}"
+    },
+    {
+      "type": "socks",
+      "tag": "1024-us-sticky",
+      "detour": "1024proxy",
+      "server": "hk.1024proxy.io",
+      "server_port": 3000,
+      "version": "5",
+      "username": "${1024_USER}-region-US-sid-sticky-t-30",
+      "password": "${1024_PASS}"
+    },
+    {
+      "type": "socks",
+      "tag": "1024-jp",
+      "detour": "1024proxy",
+      "server": "hk.1024proxy.io",
+      "server_port": 3000,
+      "version": "5",
+      "username": "${1024_USER}-region-JP",
+      "password": "${1024_PASS}"
+    },
+    {
+      "type": "socks",
+      "tag": "1024-jp-sticky",
+      "detour": "1024proxy",
+      "server": "hk.1024proxy.io",
+      "server_port": 3000,
+      "version": "5",
+      "username": "${1024_USER}-region-JP-sid-sticky-t-30",
+      "password": "${1024_PASS}"
+    },
+    {
+      "type": "socks",
+      "tag": "1024-tr",
+      "detour": "1024proxy",
+      "server": "hk.1024proxy.io",
+      "server_port": 3000,
+      "version": "5",
+      "username": "${1024_USER}-region-TR",
+      "password": "${1024_PASS}"
+    },
+    {
+      "type": "socks",
+      "tag": "1024-tr-sticky",
+      "detour": "1024proxy",
+      "server": "hk.1024proxy.io",
+      "server_port": 3000,
+      "version": "5",
+      "username": "${1024_USER}-region-TR-sid-sticky-t-30",
+      "password": "${1024_PASS}"
+    },
+    {
+      "type": "socks",
+      "tag": "1024-kr",
+      "detour": "1024proxy",
+      "server": "hk.1024proxy.io",
+      "server_port": 3000,
+      "version": "5",
+      "username": "${1024_USER}-region-KR",
+      "password": "${1024_PASS}"
+    },
+    {
+      "type": "socks",
+      "tag": "1024-kr-sticky",
+      "detour": "1024proxy",
+      "server": "hk.1024proxy.io",
+      "server_port": 3000,
+      "version": "5",
+      "username": "${1024_USER}-region-KR-sid-sticky-t-30",
+      "password": "${1024_PASS}"
+    },
+    {
+      "type": "socks",
+      "tag": "1024-tw",
+      "detour": "1024proxy",
+      "server": "hk.1024proxy.io",
+      "server_port": 3000,
+      "version": "5",
+      "username": "${1024_USER}-region-TW",
+      "password": "${1024_PASS}"
+    },
+    {
+      "type": "socks",
+      "tag": "1024-tw-sticky",
+      "detour": "1024proxy",
+      "server": "hk.1024proxy.io",
+      "server_port": 3000,
+      "version": "5",
+      "username": "${1024_USER}-region-TW-sid-sticky-t-30",
+      "password": "${1024_PASS}"
+    },
+    {
+      "type": "socks",
+      "tag": "1024-sg",
+      "detour": "1024proxy",
+      "server": "hk.1024proxy.io",
+      "server_port": 3000,
+      "version": "5",
+      "username": "${1024_USER}-region-SG",
+      "password": "${1024_PASS}"
+    },
+    {
+      "type": "socks",
+      "tag": "1024-sg-sticky",
+      "detour": "1024proxy",
+      "server": "hk.1024proxy.io",
+      "server_port": 3000,
+      "version": "5",
+      "username": "${1024_USER}-region-SG-sid-sticky-t-30",
+      "password": "${1024_PASS}"
+    },
+    {
+      "type": "socks",
+      "tag": "1024-hk",
+      "detour": "1024proxy",
+      "server": "hk.1024proxy.io",
+      "server_port": 3000,
+      "version": "5",
+      "username": "${1024_USER}-region-HK",
+      "password": "${1024_PASS}"
+    },
+    {
+      "type": "socks",
+      "tag": "1024-hk-sticky",
+      "detour": "1024proxy",
+      "server": "hk.1024proxy.io",
+      "server_port": 3000,
+      "version": "5",
+      "username": "${1024_USER}-region-HK-sid-sticky-t-30",
+      "password": "${1024_PASS}"
+    },
+    {
       "type": "selector",
       "tag": "selfhost",
       "outbounds": [
@@ -194,7 +334,21 @@
       "tag": "proxy",
       "outbounds": [
         "selfhost",
-        ".*"
+        ".*",
+        "1024-us",
+        "1024-us-sticky",
+        "1024-jp",
+        "1024-jp-sticky",
+        "1024-tr",
+        "1024-tr-sticky",
+        "1024-kr",
+        "1024-kr-sticky",
+        "1024-tw",
+        "1024-tw-sticky",
+        "1024-sg",
+        "1024-sg-sticky",
+        "1024-hk",
+        "1024-hk-sticky"
       ],
       "default": "selfhost",
       "interrupt_exist_connections": true
@@ -289,7 +443,21 @@
         "openai",
         "selfhost",
         "proxy",
-        "(?i)(日本|川日|东京|大阪|JP|Japan)"
+        "(?i)(日本|川日|东京|大阪|JP|Japan)",
+        "1024-us",
+        "1024-us-sticky",
+        "1024-jp",
+        "1024-jp-sticky",
+        "1024-tr",
+        "1024-tr-sticky",
+        "1024-kr",
+        "1024-kr-sticky",
+        "1024-tw",
+        "1024-tw-sticky",
+        "1024-sg",
+        "1024-sg-sticky",
+        "1024-hk",
+        "1024-hk-sticky"
       ],
       "default": "openai",
       "interrupt_exist_connections": true
@@ -364,7 +532,6 @@
       "type": "selector",
       "tag": "1024proxy",
       "outbounds": [
-        "proxy",
         "selfhost",
         "us",
         "jp",
@@ -374,7 +541,7 @@
         "kr",
         ".*"
       ],
-      "default": "proxy",
+      "default": "selfhost",
       "interrupt_exist_connections": true
     },
     {

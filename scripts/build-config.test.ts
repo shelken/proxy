@@ -395,4 +395,59 @@ describe("变异验证与防御守卫", () => {
       }),
     ).not.toThrow();
   });
+
+  test("proxy1024 生成随机与粘性占位出站，附加到指定分组末尾，并禁止 urltest 与前置跳板组", () => {
+    const ok = loadSettings(
+      tempSettings((d) => {
+        d.groups["1024proxy"] = { options: ["selfhost", ".*"], default: "selfhost" };
+        d.proxy1024 = {
+          detour: "1024proxy",
+          server: "hk.1024proxy.io",
+          port: 3000,
+          sticky: { sid: "auto", time: 45 },
+          attach_groups: ["gemini", "proxy"],
+          profiles: [
+            { region: "US", modes: ["random", "sticky"] },
+            { region: "HK", state: "HK", modes: ["random"] },
+          ],
+        };
+      }),
+    );
+    const doc = assemble(ok, platforms.mac);
+    const us = doc.outbounds.find((o: any) => o.tag === "1024-us");
+    const usSticky = doc.outbounds.find((o: any) => o.tag === "1024-us-sticky");
+    const hk = doc.outbounds.find((o: any) => o.tag === "1024-hk");
+    expect(us).toMatchObject({ type: "socks", username: "${1024_USER}-region-US", password: "${1024_PASS}", detour: "1024proxy" });
+    expect(usSticky.username).toBe("${1024_USER}-region-US-sid-${1024_SID}-t-45");
+    expect(hk.username).toBe("${1024_USER}-region-HK-st-HK");
+
+    const gemini = doc.outbounds.find((o: any) => o.tag === "gemini");
+    expect(gemini.outbounds.slice(-3)).toEqual(["1024-us", "1024-us-sticky", "1024-hk"]);
+    const openai = doc.outbounds.find((o: any) => o.tag === "openai");
+    expect(openai.outbounds).not.toContain("1024-us");
+
+    expect(() =>
+      loadSettings(
+        tempSettings((d) => {
+          d.proxy1024 = {
+            detour: "1024proxy",
+            attach_groups: ["us"],
+            profiles: [{ region: "US", modes: ["random"] }],
+          };
+        }),
+      ),
+    ).toThrow(/urltest/);
+
+    expect(() =>
+      loadSettings(
+        tempSettings((d) => {
+          d.proxy1024 = {
+            detour: "1024proxy",
+            attach_groups: ["1024proxy"],
+            profiles: [{ region: "US", modes: ["random"] }],
+          };
+        }),
+      ),
+    ).toThrow(/成环/);
+  });
 });

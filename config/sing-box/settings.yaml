@@ -113,8 +113,8 @@ groups:
     options: [proxy, selfhost, ".*"]
     default: proxy
   "1024proxy":
-    options: [proxy, selfhost, us, jp, hk, sg, tw, kr, ".*"]
-    default: proxy
+    options: [selfhost, us, jp, hk, sg, tw, kr, ".*"]
+    default: selfhost
   tr:
     options: [selfhost, proxy, "1024-tr"]
     default: proxy
@@ -139,6 +139,25 @@ groups:
   apple:
     options: [direct, proxy, selfhost]
     default: direct
+
+# ==============================================================================
+# 2.5 1024proxy 住宅代理配方（账号密码由客户端单条 1024proxy:// 注入，公开仓库零凭据）
+# ==============================================================================
+proxy1024:
+  detour: 1024proxy
+  server: hk.1024proxy.io
+  port: 3000
+  sticky: { sid: sticky, time: 30 }
+  # 仅追加到以下 selector 分组末尾（构建期 + 服务端双重禁止 urltest 与前置跳板组）
+  attach_groups: [gemini, proxy]
+  profiles:
+    - { region: US, modes: [random, sticky] }
+    - { region: JP, modes: [random, sticky] }
+    - { region: TR, modes: [random, sticky] }
+    - { region: KR, modes: [random, sticky] }
+    - { region: TW, modes: [random, sticky] }
+    - { region: SG, modes: [random, sticky] }
+    - { region: HK, modes: [random, sticky] }
 
 # ==============================================================================
 # 3. DNS（FakeIP + 显式真实解析白名单，ADR-0017）
