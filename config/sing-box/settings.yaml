@@ -43,6 +43,7 @@ rules:
   - { name: MyProxy, source: ../rules/custom/MyProxy.yaml, to: proxy }
 
   # --- 具体服务分流 ---
+  - { domain_suffix: [ipinfo.io, ip.im, ip.sb, ident.me, myip.com, ipapi.co, ip-api.com, ipwho.is], to: ipcheck }
   - { name: Gemini, source: ../rules/custom/Gemini.yaml, to: gemini }
   - { name: OpenAI, source: ../rules/custom/OpenAI.yaml, to: openai }
   - { name: Anthropic, source: ../rules/custom/Anthropic.yaml, to: anthropic }
@@ -137,6 +138,9 @@ groups:
     options: [direct, proxy]
     default: direct
   apple:
+    options: [direct, proxy, selfhost]
+    default: direct
+  ipcheck:
     options: [direct, proxy, selfhost]
     default: direct
 

@@ -607,6 +607,17 @@
       ],
       "default": "direct",
       "interrupt_exist_connections": true
+    },
+    {
+      "type": "selector",
+      "tag": "ipcheck",
+      "outbounds": [
+        "direct",
+        "proxy",
+        "selfhost"
+      ],
+      "default": "direct",
+      "interrupt_exist_connections": true
     }
   ],
   "route": {
@@ -697,6 +708,19 @@
       {
         "rule_set": "MyProxy",
         "outbound": "proxy"
+      },
+      {
+        "domain_suffix": [
+          "ipinfo.io",
+          "ip.im",
+          "ip.sb",
+          "ident.me",
+          "myip.com",
+          "ipapi.co",
+          "ip-api.com",
+          "ipwho.is"
+        ],
+        "outbound": "ipcheck"
       },
       {
         "rule_set": "Gemini",
