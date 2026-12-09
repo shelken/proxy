@@ -109,3 +109,42 @@ export const assertAllRuleSetsDeclared = (route: {
   const used = new Set((route.rules ?? []).flatMap((r) => asArray(r.rule_set)));
   expect([...used].filter((tag) => !declared.has(tag))).toEqual([]);
 };
+
+const ipv4Range = (cidr: string): [number, number] => {
+  const [ip, rawBits] = cidr.split("/");
+  const bits = rawBits === undefined ? 32 : Number(rawBits);
+  const addr = ip.split(".").reduce((acc, o) => ((acc << 8) | Number(o)) >>> 0, 0);
+  const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
+  const start = (addr & mask) >>> 0;
+  const end = (start | (~mask >>> 0)) >>> 0;
+  return [start, end];
+};
+
+// TUN IPv4 网段必须与 route_exclude_address 和 FakeIP 池互斥：
+// 落入排除段会导致系统劫持 DNS 绕过 TUN 形成解析黑洞，落入 FakeIP 池会与顺序分配的假 IP 冲突。
+export const assertTunDisjointFromExcludeAndFakeip = (
+  inbounds: Rule[],
+  dns?: { servers?: Rule[] },
+) => {
+  const tun = inbounds.find((i) => i.type === "tun");
+  expect(tun).toBeDefined();
+  const tunV4 = asArray<string>(tun?.address).filter((cidr) => !cidr.includes(":"));
+  expect(tunV4.length).toBeGreaterThan(0);
+
+  const excludedV4 = asArray<string>(tun?.route_exclude_address).filter((cidr) => !cidr.includes(":"));
+  const fakeipV4 = (dns?.servers ?? [])
+    .filter((s) => s.type === "fakeip" && typeof s.inet4_range === "string")
+    .map((s) => s.inet4_range as string);
+
+  for (const tunCidr of tunV4) {
+    const [ts, te] = ipv4Range(tunCidr);
+    for (const exCidr of excludedV4) {
+      const [es, ee] = ipv4Range(exCidr);
+      expect(te < es || ts > ee, `TUN ${tunCidr} 与排除段 ${exCidr} 重叠`).toBe(true);
+    }
+    for (const poolCidr of fakeipV4) {
+      const [ps, pe] = ipv4Range(poolCidr);
+      expect(te < ps || ts > pe, `TUN ${tunCidr} 与 FakeIP 池 ${poolCidr} 重叠`).toBe(true);
+    }
+  }
+};

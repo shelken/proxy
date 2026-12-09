@@ -11,6 +11,7 @@ import {
   assertMyDirectAndProxyBeforeServices,
   assertQuicBlocked,
   assertRejectBeforeClashMode,
+  assertTunDisjointFromExcludeAndFakeip,
 } from "./lib/contracts.ts";
 
 const TEMPLATE_PATH = resolve(import.meta.dir, "../template.json");
@@ -113,7 +114,7 @@ describe("template.json structural verification", () => {
     );
     expect(fakeipRule?.query_type).toContain("A");
     expect(fakeipRule?.query_type).toContain("AAAA");
-    // TUN 网段必须同时避开排除段（尸检 001: DNS 黑洞）与 FakeIP 池
+    // TUN 网段必须同时避开排除段（防 DNS 黑洞）与 FakeIP 池
     const tun = template.inbounds.find((i) => i.type === "tun");
     expect(tun.address[0]).not.toBe("198.18.0.1/30");
   });
@@ -196,30 +197,21 @@ describe("template.json structural verification", () => {
   });
 
   test("TUN 网段与排除段、FakeIP 池三方互斥", () => {
-    const tunAddr = template.inbounds.find((i) => i.type === "tun").address[0];
-    const [tunIp, tunBits] = tunAddr.split("/");
-    const toInt = (ip) =>
-      ip.split(".").reduce((acc, o) => acc * 256 + Number(o), 0);
-    const tunStart = toInt(tunIp);
-    const tunEnd = tunStart + (2 ** (32 - Number(tunBits || 32)) - 1);
-    const rangeOf = (cidr) => {
-      const [ip, bits] = cidr.split("/");
-      const start = toInt(ip);
-      return [start, start + (2 ** (32 - Number(bits)) - 1)];
-    };
-    // 与排除段互斥（尸检 001: TUN 落入排除段 → 劫持 DNS 包绕过 TUN → 系统解析器黑洞）
-    for (const cidr of template.inbounds.find((i) => i.type === "tun")
-      .route_exclude_address) {
-      if (cidr.includes(":")) continue;
-      const [s, e] = rangeOf(cidr);
-      expect(tunEnd < s || tunStart > e).toBe(true);
-    }
-    // 与 FakeIP 池互斥（fakeip 从池首地址顺序分配，会争用 TUN 自身地址）
-    const fakeip = (template.dns?.servers ?? []).find(
-      (s) => s.type === "fakeip",
-    );
-    const [ps, pe] = rangeOf(fakeip.inet4_range);
-    expect(tunEnd < ps || tunStart > pe).toBe(true);
+    assertTunDisjointFromExcludeAndFakeip(template.inbounds ?? [], template.dns);
+  });
+
+  test("TUN 落入排除段或 FakeIP 池 → assertTunDisjointFromExcludeAndFakeip 必须失败", () => {
+    const overlapExclude = structuredClone(template);
+    overlapExclude.inbounds.find((i: any) => i.type === "tun").address = ["172.19.0.1/30"];
+    expect(() =>
+      assertTunDisjointFromExcludeAndFakeip(overlapExclude.inbounds, overlapExclude.dns),
+    ).toThrow();
+
+    const overlapFakeip = structuredClone(template);
+    overlapFakeip.inbounds.find((i: any) => i.type === "tun").address = ["198.18.0.1/30"];
+    expect(() =>
+      assertTunDisjointFromExcludeAndFakeip(overlapFakeip.inbounds, overlapFakeip.dns),
+    ).toThrow();
   });
 
 

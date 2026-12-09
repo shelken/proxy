@@ -323,7 +323,7 @@ flowchart TD
     VPS --> CD["VPS Caddy 反代<br/>域名转发到容器 8080"]
 ```
 
-发布操作规范见 `RELEASE.md`。镜像不再在容器内编译 Rust：二进制由 CI 在原生 runner 上编好后经 artifact 传入构建上下文，Dockerfile 只 `COPY` 它并补可执行位（artifact 不保留权限位，见 `postmortems/003`）。上游 sing-box 镜像只提供内核 CLI，其版本由 `--build-arg SING_BOX_VERSION` 传入，取值来自 `.mise.toml`。
+发布操作规范见 `RELEASE.md`。镜像不再在容器内编译 Rust：二进制由 CI 在原生 runner 上编好后经 artifact 传入构建上下文，Dockerfile 只 `COPY` 它并补可执行位（GitHub Actions artifact 不保留文件权限位）。上游 sing-box 镜像只提供内核 CLI，其版本由 `--build-arg SING_BOX_VERSION` 传入，取值来自 `.mise.toml`。
 
 ```text
 Dockerfile                     内核基底 + alpine 运行层（COPY 预编译 sbtools）

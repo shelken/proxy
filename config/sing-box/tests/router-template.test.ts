@@ -12,6 +12,7 @@ import {
   assertMyDirectAndProxyBeforeServices,
   assertQuicBlocked,
   assertRejectBeforeClashMode,
+  assertTunDisjointFromExcludeAndFakeip,
 } from "./lib/contracts.ts";
 
 const templatePath = resolve(import.meta.dir, "../template-router.json");
@@ -273,6 +274,10 @@ describe("共享顺序契约（路由器侧）", () => {
 
   test("QUIC 443/80 一律拒绝", () => {
     assertQuicBlocked(rules);
+  });
+
+  test("TUN 网段与排除段、FakeIP 池三方互斥", () => {
+    assertTunDisjointFromExcludeAndFakeip(router.inbounds ?? [], router.dns);
   });
 });
 

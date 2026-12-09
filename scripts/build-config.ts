@@ -92,6 +92,34 @@ export function assertNoImplicitAndRules(doc: Doc): void {
   checkRuleListNoImplicitAnd(doc.rules, "rules");
 }
 
+/** 校验 dns.servers / outbounds / endpoints 的 detour 不指向空 direct 出站（check 放过，运行期启动失败）。 */
+export function assertNoEmptyDirectDetour(doc: Doc): void {
+  const emptyDirectTags = new Set<string>();
+  for (const ob of Array.isArray(doc.outbounds) ? doc.outbounds : []) {
+    if (!isObject(ob) || ob.type !== "direct" || typeof ob.tag !== "string") continue;
+    const extraKeys = Object.keys(ob).filter((k) => k !== "type" && k !== "tag" && k !== "domain_resolver");
+    if (extraKeys.length === 0) emptyDirectTags.add(ob.tag);
+  }
+  if (emptyDirectTags.size === 0) return;
+
+  const inspect = (items: unknown, section: string) => {
+    if (!Array.isArray(items)) return;
+    for (const [i, item] of items.entries()) {
+      if (!isObject(item) || typeof item.detour !== "string") continue;
+      if (emptyDirectTags.has(item.detour)) {
+        const label = typeof item.tag === "string" ? `${section}[${item.tag}]` : `${section}[${i}]`;
+        throw new Error(
+          `${label}.detour 指向空 direct 出站 "${item.detour}"（sing-box 运行期启动会报错: detour to an empty direct outbound makes no sense）`,
+        );
+      }
+    }
+  };
+
+  inspect(doc.dns?.servers, "dns.servers");
+  inspect(doc.outbounds, "outbounds");
+  inspect(doc.endpoints, "endpoints");
+}
+
 /** 校验并收集 DNS 规则中引用的 rule_set（含 `-dns` 域名版伴生）。 */
 function collectDnsRuleSets(rules: Rec[], settings: Settings, companions: Set<string>): void {
   for (const rule of rules) {
@@ -193,6 +221,7 @@ export function assemble(settings: Settings, platform: PlatformDiff): Doc {
   };
 
   assertNoImplicitAndRules(doc);
+  assertNoEmptyDirectDetour(doc);
   return doc;
 }
 

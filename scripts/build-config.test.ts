@@ -5,7 +5,14 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { assemble, assertNoImplicitAndRules, mergeTo, type PlatformDiff, type Role } from "./build-config.ts";
+import {
+  assemble,
+  assertNoEmptyDirectDetour,
+  assertNoImplicitAndRules,
+  mergeTo,
+  type PlatformDiff,
+  type Role,
+} from "./build-config.ts";
 import { artifactName, loadSettings, singBoxCommand, type Settings } from "./settings.ts";
 import { buildOne } from "./rules-compile.ts";
 import {
@@ -390,6 +397,38 @@ describe("变异验证与防御守卫", () => {
               rules: [{ domain_suffix: ["example.com"] }, { ip_cidr: ["192.0.2.0/24"] }],
               outbound: "direct",
             },
+          ],
+        },
+      }),
+    ).not.toThrow();
+  });
+
+  test("DNS server 或 outbound 的 detour 指向空 direct 出站 → assertNoEmptyDirectDetour 必须拒绝", () => {
+    expect(() =>
+      assertNoEmptyDirectDetour({
+        outbounds: [{ type: "direct", tag: "direct" }],
+        dns: { servers: [{ type: "udp", tag: "dns-cn", server: "223.5.5.5", detour: "direct" }] },
+      }),
+    ).toThrow(/empty direct outbound/);
+    expect(() =>
+      assertNoEmptyDirectDetour({
+        outbounds: [
+          { type: "direct", tag: "direct-cn", domain_resolver: "dns-direct-cn" },
+          { type: "socks", tag: "bad-socks", server: "192.0.2.1", server_port: 1080, detour: "direct-cn" },
+        ],
+      }),
+    ).toThrow(/empty direct outbound/);
+    // 指向非空 direct（如绑定了出口网卡）或指向代理分组则放行
+    expect(() =>
+      assertNoEmptyDirectDetour({
+        outbounds: [
+          { type: "direct", tag: "direct-wan", bind_interface: "eth0" },
+          { type: "selector", tag: "proxy", outbounds: ["direct-wan"] },
+        ],
+        dns: {
+          servers: [
+            { type: "https", tag: "dns-wan", server: "223.5.5.5", detour: "direct-wan" },
+            { type: "https", tag: "dns-proxy", server: "1.1.1.1", detour: "proxy" },
           ],
         },
       }),

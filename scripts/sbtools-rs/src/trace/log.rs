@@ -240,7 +240,7 @@ mod tests {
 
     // 日志样例来源：verify-sbtools observability 组 kernel-observability.log
     // （run 20261106T121703Z，内核 sing-box 1.14.4；用例 trace-real-kernel / trace-fakeip / logs -f）。
-    // predefined 形态来自 postmortem 009 记录的实机捕获（内核 1.14.2）。
+    // predefined 形态来自实机捕获（内核 1.14.2）。
     // 该组未产生 sniff 行与拨号 DNS 失败行，涉及之处用与内核同格式的合成样例并就地注明。
 
     /// 关联的核心契约：同请求号的行才归到目标域名，别的域名不能污染。
@@ -376,7 +376,7 @@ mod tests {
             g.dns_match
         );
 
-        // 内网名走 predefined，返回真实 IP（postmortem 009 的实机捕获）
+        // 内网名走 predefined，返回真实 IP（内核 1.14.2 实机捕获）
         let mut g2 = KernelDecisions::default();
         for line in [
             "dns: exchange photo.int.ooooo.space. IN A",

@@ -144,3 +144,31 @@ trace domain="google.com":
 # 用法: just dns-observe（报告落 dns-observe-report.json，不入库）
 dns-observe:
     @bun run scripts/dns-observe.ts
+
+# 批准由 GITHUB_TOKEN 创建的 release-plz / manual-release 版本 PR 上停在 action_required 的 CI run
+# 用法: just release-approve              # 自动定位当前 open 的版本 PR 分支
+#       just release-approve <branch>     # 指定分支名
+release-approve branch="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    BRANCH="{{branch}}"
+    if [ -z "$BRANCH" ]; then
+        BRANCH=$(gh pr list --state open --json headRefName,author \
+            --jq '.[] | select(.author.is_bot == true and (.headRefName | test("^(release-plz-|manual-release)"))) | .headRefName' \
+            | head -1)
+        if [ -z "$BRANCH" ]; then
+            echo "未找到 open 的 release-plz / manual-release 版本 PR；可显式传分支名：just release-approve <branch>" >&2
+            exit 1
+        fi
+    fi
+    echo "目标分支: $BRANCH"
+    IDS=$(gh run list --branch "$BRANCH" --limit 10 --json databaseId,conclusion \
+        --jq '.[] | select(.conclusion == "action_required") | .databaseId')
+    if [ -z "$IDS" ]; then
+        echo "分支 $BRANCH 上没有停在 action_required 的工作流运行"
+        exit 0
+    fi
+    for id in $IDS; do
+        gh api -X POST "repos/{owner}/{repo}/actions/runs/${id}/approve" >/dev/null
+        echo "✅ 已批准 run ${id}"
+    done

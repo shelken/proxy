@@ -10,6 +10,7 @@ import {
   assertMyDirectAndProxyBeforeServices,
   assertQuicBlocked,
   assertRejectBeforeClashMode,
+  assertTunDisjointFromExcludeAndFakeip,
 } from "./lib/contracts.ts";
 
 const load = async (name: string) =>
@@ -152,6 +153,10 @@ describe("共享顺序契约（iOS 侧）", () => {
   test("QUIC 443/80 一律拒绝", () => {
     assertQuicBlocked(rules);
   });
+
+  test("TUN 网段与排除段、FakeIP 池三方互斥", () => {
+    assertTunDisjointFromExcludeAndFakeip(ios.inbounds ?? [], ios.dns);
+  });
 });
 
 // 产物不变量：规则引用的 tag 必须在同一份产物里声明（内核对此静默，见 lib/contracts.ts）
@@ -208,7 +213,7 @@ describe("变异验证：断言能拦住坏情况", () => {
     expect(() => assertQuicBlocked(bad.route.rules)).toThrow();
   });
 
-  test("路由 preferred_by 改成不存在的 tag → assertPreferredByTsEp 必须失败（防 postmortem-014 恒真坑）", () => {
+  test("路由 preferred_by 改成不存在的 tag → assertPreferredByTsEp 必须失败（防恒真断言）", () => {
     const bad = clone(ios);
     const r = bad.route.rules;
     const idx = r.findIndex(
@@ -219,7 +224,7 @@ describe("变异验证：断言能拦住坏情况", () => {
     expect(() => assertPreferredByTsEp(r)).toThrow();
   });
 
-  test("MagicDNS 删掉 preferred_by → assertMagicDns 必须失败（防 postmortem-014 恒真坑）", () => {
+  test("MagicDNS 删掉 preferred_by → assertMagicDns 必须失败（防恒真断言）", () => {
     const bad = clone(ios);
     const dnsRules = bad.dns.rules;
     const idx = dnsRules.findIndex(

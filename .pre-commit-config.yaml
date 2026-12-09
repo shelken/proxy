@@ -17,7 +17,7 @@ repos:
         name: cargo test
         entry: just check-rust-test
         language: system
-        files: ^(scripts/sbtools-rs/(src/|tests/|build\.rs$|Cargo\.toml$)|Cargo\.(toml|lock)$)
+        files: ^(scripts/sbtools-rs/(src/|tests/|build\.rs$|Cargo\.toml$)|Cargo\.(toml|lock)$|config/sing-box/template.*\.json$)
         pass_filenames: false
       # 底模与装配器：settings/platforms 与三份 template 一致 + 结构 check + 废弃写法 + 模板测试
       - id: check-template
