@@ -32,7 +32,7 @@ function fail(stage: string, detail: string): never {
 
 /**
  * 清理本工具自己管理的产物，不碰 .sandbox-artifacts 下的审查/验证/复现证据
- * （postmortem 012：证据必须持久）。
+ * （审查与验证证据需要跨运行持久保留）。
  */
 export function cleanOwnedArtifacts(dir = ARTIFACT_DIR): void {
   for (const name of [
