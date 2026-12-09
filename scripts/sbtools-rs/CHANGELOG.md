@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.14](https://github.com/shelken/proxy/compare/v0.8.13...v0.8.14) - 2026-12-09
+
+### Other
+
+- *(postmortems)* harden automated guards and curate 001-014 ([#213](https://github.com/shelken/proxy/pull/213))
+
 ## [0.8.13](https://github.com/shelken/proxy/compare/v0.8.12...v0.8.13) - 2026-12-09
 
 ### Added
