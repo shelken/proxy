@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.13](https://github.com/shelken/proxy/compare/v0.8.12...v0.8.13) - 2026-12-09
+
+### Added
+
+- *(sbtools)* support programmable 1024proxy templates via single credential URI ([#211](https://github.com/shelken/proxy/pull/211))
+
 ## [0.8.12](https://github.com/shelken/proxy/compare/v0.8.11...v0.8.12) - 2026-12-08
 
 ### Added
