@@ -346,21 +346,43 @@ fn populate_selectors(template: &Value, nodes: &[Value]) -> Result<Vec<Value>, S
     Ok(declared_result)
 }
 
-/// 结构化源列表 → 节点全集（私有节点保序前插，机场订阅原序追加）。
-/// 直接接收分离的 `subs` 与 `node_uris`，避免拼字符串再拆分误截断含 `|` 的节点名或 URL。
-pub fn collect_nodes<F>(
+/// 1024proxy 底模占位出站中的用户名、密码与自动会话 ID 占位符。
+pub const PLACEHOLDER_1024_USER: &str = "${1024_USER}";
+pub const PLACEHOLDER_1024_PASS: &str = "${1024_PASS}";
+pub const PLACEHOLDER_1024_SID: &str = "${1024_SID}";
+
+/// 源列表解析结果：普通节点全集 + 可选的 1024proxy 模板凭据。
+#[derive(Debug, Clone)]
+pub struct CollectedSources {
+    pub nodes: Vec<Value>,
+    pub proxy1024: Option<crate::node::Proxy1024Credentials>,
+}
+
+/// 结构化源列表 → 节点全集与可选 1024proxy 模板凭据（私有节点保序前插，机场订阅原序追加）。
+pub fn collect_sources<F>(
     subs: &[String],
     node_uris: &[String],
     mut fetch_subscription: F,
-) -> Result<Vec<Value>, String>
+) -> Result<CollectedSources, String>
 where
     F: FnMut(&str) -> Result<String, String>,
 {
     let mut private_nodes: Vec<Value> = Vec::with_capacity(node_uris.len());
     let mut airport_nodes: Vec<Value> = Vec::new();
+    let mut proxy1024: Option<crate::node::Proxy1024Credentials> = None;
     let mut unsupported_queries = BTreeMap::new();
 
     for uri in node_uris.iter().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+        if crate::node::is_1024proxy_uri(uri) {
+            if proxy1024.is_some() {
+                return Err("nodes 中只能配置一条 1024proxy:// 凭据".into());
+            }
+            proxy1024 = Some(crate::node::parse_1024proxy_uri(
+                uri,
+                &mut unsupported_queries,
+            )?);
+            continue;
+        }
         private_nodes.push(crate::node::parse_node_uri(uri, &mut unsupported_queries)?);
     }
     for url in subs.iter().map(|s| s.trim()).filter(|s| !s.is_empty()) {
@@ -376,7 +398,7 @@ where
     for (name, count) in unsupported_queries {
         crate::logging::warn(&format!("节点 URL 参数 {name} 未应用（{count} 个节点）"));
     }
-    Ok(nodes)
+    Ok(CollectedSources { nodes, proxy1024 })
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -547,8 +569,105 @@ fn rewrite_dangling_outbound_refs(
     }
 }
 
-/// 节点全集 + 底模 → 填充完 outbounds 的完整配置（纯内存，零网络）。
-pub fn finalize(template: &mut Value, nodes: Vec<Value>) -> Result<(), String> {
+fn is_1024_template_outbound(ob: &Value) -> bool {
+    if is_policy_group(ob) {
+        return false;
+    }
+    let has_user = ob
+        .get("username")
+        .and_then(Value::as_str)
+        .is_some_and(|s| s.contains(PLACEHOLDER_1024_USER));
+    let has_pass = ob
+        .get("password")
+        .and_then(Value::as_str)
+        .is_some_and(|s| s.contains(PLACEHOLDER_1024_PASS));
+    has_user || has_pass
+}
+
+/// 渲染或裁剪底模里的 1024proxy 占位出站，并拦截任何将 1024 节点放入 `urltest` 的配置。
+fn resolve_1024_templates(
+    template: &mut Value,
+    proxy1024: Option<&crate::node::Proxy1024Credentials>,
+) -> Result<(), String> {
+    let Some(outbounds) = template.get_mut("outbounds").and_then(Value::as_array_mut) else {
+        return Err("底模缺少 outbounds 数组".into());
+    };
+
+    let template_tags: std::collections::HashSet<String> = outbounds
+        .iter()
+        .filter(|o| is_1024_template_outbound(o))
+        .filter_map(|o| o["tag"].as_str())
+        .map(str::to_string)
+        .collect();
+
+    if template_tags.is_empty() {
+        return Ok(());
+    }
+
+    for ob in outbounds.iter() {
+        if ob["type"].as_str() != Some("urltest") {
+            continue;
+        }
+        let group_tag = ob["tag"].as_str().unwrap_or("?");
+        for member in ob["outbounds"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
+            if template_tags.contains(member) {
+                return Err(format!(
+                    "urltest 分组 '{group_tag}' 禁止包含 1024proxy 节点 '{member}'（测速会消耗住宅流量）"
+                ));
+            }
+        }
+    }
+
+    let Some(creds) = proxy1024 else {
+        outbounds.retain(|o| !is_1024_template_outbound(o));
+        return Ok(());
+    };
+
+    for ob in outbounds.iter_mut() {
+        if !is_1024_template_outbound(ob) {
+            continue;
+        }
+        let Some(obj) = ob.as_object_mut() else {
+            continue;
+        };
+        if let Some(username) = obj.get("username").and_then(Value::as_str) {
+            let mut rendered = username.replace(PLACEHOLDER_1024_USER, &creds.username);
+            if rendered.contains(PLACEHOLDER_1024_SID) {
+                let sid = hex::encode(rand::random::<[u8; 4]>());
+                rendered = rendered.replace(PLACEHOLDER_1024_SID, &sid);
+            }
+            obj.insert("username".into(), Value::String(rendered));
+        }
+        if let Some(password) = obj.get("password").and_then(Value::as_str) {
+            let rendered = password.replace(PLACEHOLDER_1024_PASS, &creds.password);
+            obj.insert("password".into(), Value::String(rendered));
+        }
+        if let Some(server) = &creds.server {
+            obj.insert("server".into(), Value::String(server.clone()));
+        }
+        if let Some(port) = creds.server_port {
+            obj.insert("server_port".into(), json!(port));
+        }
+        if let Some(detour) = &creds.detour {
+            obj.insert("detour".into(), Value::String(detour.clone()));
+        }
+    }
+    Ok(())
+}
+
+/// 节点全集 + 底模 + 可选 1024proxy 凭据 → 填充完 outbounds 的完整配置（纯内存，零网络）。
+pub fn finalize(
+    template: &mut Value,
+    nodes: Vec<Value>,
+    proxy1024: Option<&crate::node::Proxy1024Credentials>,
+) -> Result<(), String> {
+    resolve_1024_templates(template, proxy1024)?;
+
     let Some(raw_outbounds) = template["outbounds"].as_array() else {
         return Err("底模缺少 outbounds 数组".into());
     };
@@ -607,6 +726,10 @@ mod tests {
         fetch_subscription: Option<SubscriptionFetcher>,
     }
 
+    fn finalize(template: &mut Value, nodes: Vec<Value>) -> Result<(), String> {
+        super::finalize(template, nodes, None)
+    }
+
     fn collect_nodes(sources: &str, input: &AssembleInput) -> Result<Vec<Value>, String> {
         let mut subs = Vec::new();
         let mut node_uris = Vec::new();
@@ -617,10 +740,13 @@ mod tests {
                 node_uris.push(source.to_string());
             }
         }
-        super::collect_nodes(&subs, &node_uris, |url| match &input.fetch_subscription {
-            Some(f) => f(url),
-            None => crate::template::http_get(url),
-        })
+        Ok(
+            super::collect_sources(&subs, &node_uris, |url| match &input.fetch_subscription {
+                Some(f) => f(url),
+                None => crate::template::http_get(url),
+            })?
+            .nodes,
+        )
     }
 
     /// 回归：(?i) 前缀必须保留大小写不敏感语义。
@@ -1339,9 +1465,10 @@ mod tests {
         };
 
         assert!(members("tr").contains(&"1024-tr".to_string()));
-        assert!(!members("proxy").contains(&"1024-tr".to_string()));
+        assert!(members("proxy").contains(&"1024-tr".to_string()));
         assert!(!members("1024proxy").contains(&"1024-tr".to_string()));
         assert!(!members("download").contains(&"1024-tr".to_string()));
+        assert!(!members("opencode").contains(&"1024-tr".to_string()));
     }
 
     /// 不含 1024-tr 节点（如 Mac/Router）时，tr 分组自动省略该成员且保留 selfhost/proxy。
@@ -1529,5 +1656,136 @@ mod tests {
         let nodes3 = collect_nodes(&input.sources, &input).expect("节点解析");
         let err = finalize(&mut ep_bad_detour, nodes3).expect_err("endpoint 缺失 detour 必须报错");
         assert!(err.contains("empty-group"), "实际: {err}");
+    }
+
+    fn proxy1024_fixture_template() -> Value {
+        json!({
+            "outbounds": [
+                {"type": "direct", "tag": "direct"},
+                {
+                    "type": "socks",
+                    "tag": "1024-us",
+                    "server": "hk.1024proxy.io",
+                    "server_port": 3000,
+                    "version": "5",
+                    "username": "${1024_USER}-region-US",
+                    "password": "${1024_PASS}",
+                    "detour": "1024proxy"
+                },
+                {
+                    "type": "socks",
+                    "tag": "1024-us-sticky",
+                    "server": "hk.1024proxy.io",
+                    "server_port": 3000,
+                    "version": "5",
+                    "username": "${1024_USER}-region-US-sid-${1024_SID}-t-30",
+                    "password": "${1024_PASS}",
+                    "detour": "1024proxy"
+                },
+                {"type": "selector", "tag": "selfhost", "outbounds": ["(?i)vps"]},
+                {"type": "urltest", "tag": "us", "outbounds": ["(?i)us"]},
+                {"type": "selector", "tag": "1024proxy", "outbounds": ["selfhost", ".*"], "default": "selfhost"},
+                {"type": "selector", "tag": "proxy", "outbounds": ["selfhost", ".*", "1024-us", "1024-us-sticky"], "default": "selfhost"},
+                {"type": "selector", "tag": "gemini", "outbounds": ["proxy", "1024-us", "1024-us-sticky"], "default": "proxy"}
+            ],
+            "dns": {"servers": []},
+            "route": {"final": "proxy", "rules": []}
+        })
+    }
+
+    #[test]
+    fn proxy1024_renders_placeholders_and_keeps_out_of_urltest_and_direct_rules() {
+        let uris = vec![
+            "hy2://pass@192.0.2.1:8388#vps-01".to_string(),
+            "hy2://pass@192.0.2.2:8388#US-Airport".to_string(),
+            "1024proxy://myacct:mypw@us.1024proxy.io:3000?detour=1024proxy".to_string(),
+        ];
+        let sources = super::collect_sources(&[], &uris, |_| Ok(String::new())).expect("解析源");
+        assert!(sources.proxy1024.is_some());
+        assert_eq!(sources.nodes.len(), 2);
+        let direct_rules = generate_node_direct_rules(&sources.nodes, "direct");
+        assert!(
+            !serde_json::to_string(&direct_rules)
+                .unwrap()
+                .contains("1024proxy.io")
+        );
+
+        let mut tpl = proxy1024_fixture_template();
+        super::finalize(&mut tpl, sources.nodes, sources.proxy1024.as_ref())
+            .expect("带凭据装配成功");
+        let obs = tpl["outbounds"].as_array().unwrap();
+        let n_us = obs.iter().find(|o| o["tag"] == "1024-us").unwrap();
+        assert_eq!(n_us["username"], json!("myacct-region-US"));
+        assert_eq!(n_us["password"], json!("mypw"));
+        assert_eq!(n_us["server"], json!("us.1024proxy.io"));
+
+        let sticky_user = obs.iter().find(|o| o["tag"] == "1024-us-sticky").unwrap()["username"]
+            .as_str()
+            .unwrap();
+        assert!(sticky_user.starts_with("myacct-region-US-sid-"));
+        assert!(sticky_user.ends_with("-t-30"));
+        assert!(!sticky_user.contains("${1024_SID}"));
+
+        let proxy_members: Vec<&str> =
+            obs.iter().find(|o| o["tag"] == "proxy").unwrap()["outbounds"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(Value::as_str)
+                .collect();
+        assert_eq!(
+            &proxy_members[proxy_members.len() - 2..],
+            &["1024-us", "1024-us-sticky"]
+        );
+
+        let us_urltest: Vec<&str> = obs.iter().find(|o| o["tag"] == "us").unwrap()["outbounds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        assert_eq!(us_urltest, vec!["US-Airport"]);
+    }
+
+    #[test]
+    fn proxy1024_prunes_when_absent_and_rejects_urltest_or_duplicate_creds() {
+        let uris = vec!["hy2://pass@192.0.2.1:8388#vps-01".to_string()];
+        let sources = super::collect_sources(&[], &uris, |_| Ok(String::new())).expect("解析源");
+
+        let mut tpl = proxy1024_fixture_template();
+        super::finalize(&mut tpl, sources.nodes.clone(), None).expect("无凭据裁剪成功");
+        let obs = tpl["outbounds"].as_array().unwrap();
+        assert!(!obs.iter().any(|o| o["tag"] == "1024-us"));
+        let gemini_members: Vec<&str> =
+            obs.iter().find(|o| o["tag"] == "gemini").unwrap()["outbounds"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(Value::as_str)
+                .collect();
+        assert_eq!(gemini_members, vec!["proxy"]);
+
+        let mut bad_tpl = proxy1024_fixture_template();
+        bad_tpl["outbounds"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|o| o["tag"] == "us")
+            .unwrap()["outbounds"] = json!(["(?i)us", "1024-us"]);
+        let err = super::finalize(&mut bad_tpl, sources.nodes, None)
+            .expect_err("urltest 含 1024 必须报错");
+        assert!(err.contains("urltest"), "实际: {err}");
+
+        let dup = super::collect_sources(
+            &[],
+            &[
+                "hy2://pass@192.0.2.1:8388#v".to_string(),
+                "1024proxy://a:b".to_string(),
+                "1024proxy://c:d".to_string(),
+            ],
+            |_| Ok(String::new()),
+        )
+        .expect_err("重复 1024proxy 应报错");
+        assert!(dup.contains("只能配置一条"), "实际: {dup}");
     }
 }

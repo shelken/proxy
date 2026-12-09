@@ -149,12 +149,18 @@ export function assemble(settings: Settings, platform: PlatformDiff): Doc {
   }
   const finalRouteRules = [...(platform.route?.rules_prepend ?? []), ...routeRules];
 
+  const proxy1024Tags = settings.proxy1024?.tags ?? [];
+  const proxy1024Attach = settings.proxy1024?.attachGroups ?? new Set<string>();
+
   const groups = Object.entries(settings.groups).map(([tag, { options, ...native }]) => {
     const type = native.type ?? "selector";
+    const outbounds = proxy1024Attach.has(tag)
+      ? [...options, ...proxy1024Tags.filter((t) => !options.includes(t))]
+      : options;
     return {
       type,
       tag,
-      outbounds: options,
+      outbounds,
       ...(type === "selector" ? { interrupt_exist_connections: true } : {}),
       ...native,
     };
@@ -178,7 +184,7 @@ export function assemble(settings: Settings, platform: PlatformDiff): Doc {
     },
     http_clients: settings.base.http_clients,
     experimental: mergeObjects(settings.base.experimental, platform.experimental),
-    outbounds: [...settings.base.outbounds, ...groups],
+    outbounds: [...settings.base.outbounds, ...(settings.proxy1024?.outbounds ?? []), ...groups],
     route: {
       ...settings.base.route,
       rules: finalRouteRules,

@@ -36,7 +36,7 @@ fn ios_template_assembles_and_passes_kernel_check() {
     // 客户端走 template_url 下载底模时同样要过这一关，state_directory 不在禁用字段内
     reject_path_fields(&tpl).expect("iOS 底模应通过远程底模的路径字段校验");
     let nodes = vec![ss("HK-01", "192.0.2.10"), ss("JP-01", "192.0.2.11")];
-    finalize(&mut tpl, nodes).expect("装配应成功");
+    finalize(&mut tpl, nodes, None).expect("装配应成功");
     assert_eq!(
         tpl["endpoints"][0]["tag"], "ts-ep",
         "装配不应丢失 endpoints"
@@ -73,7 +73,7 @@ fn node_named_like_endpoint_is_renamed() {
     let mut tpl: Value =
         serde_json::from_str(include_str!("../../../config/sing-box/template-ios.json"))
             .expect("iOS 底模应为合法 JSON");
-    finalize(&mut tpl, vec![ss("ts-ep", "192.0.2.10")]).expect("装配应成功");
+    finalize(&mut tpl, vec![ss("ts-ep", "192.0.2.10")], None).expect("装配应成功");
 
     let dir = std::env::temp_dir().join(format!("sbtools-ios-dup-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("临时目录");
@@ -102,7 +102,7 @@ fn route_rule_to_endpoint_is_kept() {
     let mut tpl: Value =
         serde_json::from_str(include_str!("../../../config/sing-box/template-ios.json"))
             .expect("iOS 底模应为合法 JSON");
-    finalize(&mut tpl, vec![ss("HK-01", "192.0.2.10")]).expect("装配应成功");
+    finalize(&mut tpl, vec![ss("HK-01", "192.0.2.10")], None).expect("装配应成功");
     let rules = tpl["route"]["rules"].as_array().expect("rules 为数组");
     assert!(
         rules

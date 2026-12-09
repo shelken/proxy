@@ -21,10 +21,16 @@ const PUBLISH_PREFIX = "https://raw.githubusercontent.com/shelken/proxy/sing-box
 const settings = Bun.YAML.parse(readFileSync(join(CONFIG_DIR, "settings.yaml"), "utf8")) as {
   groups: Record<string, { options: string[]; default?: string }>;
   rules: Array<{ name?: string; source?: string; to?: string }>;
+  proxy1024?: { attach_groups?: string[]; profiles?: Array<{ region: string; modes?: string[]; tag?: string }> };
 };
 const ruleSetEntries = settings.rules.filter(
   (r): r is { name: string; source: string; to: string } => Boolean(r.name && r.source),
 );
+const proxy1024Tags = (settings.proxy1024?.profiles ?? []).flatMap((p) => {
+  const modes = p.modes ?? ["random"];
+  return modes.map((m) => p.tag ?? (m === "sticky" ? `1024-${p.region.toLowerCase()}-sticky` : `1024-${p.region.toLowerCase()}`));
+});
+const proxy1024Attach = new Set(settings.proxy1024?.attach_groups ?? []);
 
 // 内核 merge 的输出会省略默认值 `action: "route"`、
 // 把 default_domain_resolver 收成字符串，断言要对两种形态都成立。
@@ -399,11 +405,39 @@ describe("settings.yaml → template.json 生成契约", () => {
     }
   });
 
-  test("每个分组都生成出站，候选与默认值与 settings 一致", () => {
+  test("每个分组都生成出站，候选与默认值与 settings 一致（含附加在末尾的 1024 节点）", () => {
     for (const [name, def] of Object.entries(settings.groups)) {
       const group = template.outbounds.find((o: { tag: string }) => o.tag === name);
-      expect(group?.outbounds).toEqual(def.options);
+      const expected = proxy1024Attach.has(name)
+        ? [...def.options, ...proxy1024Tags.filter((t) => !def.options.includes(t))]
+        : def.options;
+      expect(group?.outbounds).toEqual(expected);
       expect(group?.default).toBe(def.default);
+    }
+  });
+
+  test("1024proxy 占位节点仅追加到 attach_groups 末尾，绝不进入 urltest 且不与 1024proxy 成环", () => {
+    if (!settings.proxy1024) return;
+    const tagSet = new Set(proxy1024Tags);
+    expect(proxy1024Tags.length).toBeGreaterThan(0);
+    for (const tag of proxy1024Tags) {
+      const ob = template.outbounds.find((o: { tag: string }) => o.tag === tag);
+      expect(ob?.type).toBe("socks");
+      expect(ob?.detour).toBe("1024proxy");
+      expect(String(ob?.username)).toContain("${1024_USER}");
+      expect(ob?.password).toBe("${1024_PASS}");
+    }
+    for (const ob of template.outbounds as Array<{ type: string; tag: string; outbounds?: string[] }>) {
+      if (ob.type === "urltest") {
+        expect((ob.outbounds ?? []).filter((m) => tagSet.has(m))).toEqual([]);
+      }
+    }
+    const hop = template.outbounds.find((o: { tag: string }) => o.tag === "1024proxy");
+    expect(hop?.outbounds ?? []).not.toContain("proxy");
+    for (const name of proxy1024Attach) {
+      const g = template.outbounds.find((o: { tag: string }) => o.tag === name);
+      expect(g?.outbounds.slice(-proxy1024Tags.length)).toEqual(proxy1024Tags);
+      expect(tagSet.has(g?.default)).toBe(false);
     }
   });
 

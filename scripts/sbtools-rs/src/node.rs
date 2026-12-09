@@ -633,6 +633,93 @@ pub fn parse_socks(
     Ok(Value::Object(outbound))
 }
 
+/// `1024proxy://` 模板凭据：由客户端单条节点传入，服务端用于渲染底模中的 1024proxy 占位出站。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Proxy1024Credentials {
+    pub username: String,
+    pub password: String,
+    pub server: Option<String>,
+    pub server_port: Option<u16>,
+    pub detour: Option<String>,
+}
+
+/// 判断 URI 是否为 1024proxy 模板凭据声明（规范写法 `proxy1024://`，兼容 `1024proxy://`）。
+#[must_use]
+pub fn is_1024proxy_uri(uri: &str) -> bool {
+    let trimmed = uri.trim();
+    trimmed.starts_with("proxy1024://") || trimmed.starts_with("1024proxy://")
+}
+
+/// `proxy1024://user:pass[@host[:port]][?detour=...]`（兼容 `1024proxy://`）→ 模板凭据。
+///
+/// 不带 `@host` 时仅提供账号密码，网关、端口与 detour 使用底模默认值；
+/// 带 `@host` / `:port` / `?detour=` 时覆盖底模对应字段。
+pub fn parse_1024proxy_uri(
+    raw: &str,
+    unsupported_queries: &mut BTreeMap<String, usize>,
+) -> Result<Proxy1024Credentials, String> {
+    let trimmed = raw.trim();
+    let rest = trimmed
+        .strip_prefix("proxy1024://")
+        .or_else(|| trimmed.strip_prefix("1024proxy://"))
+        .ok_or_else(|| "1024proxy URI 必须以 proxy1024:// 或 1024proxy:// 开头".to_string())?;
+    let authority_end = rest.find(['?', '#']).unwrap_or(rest.len());
+    let has_host = rest[..authority_end].contains('@');
+    let normalized = if has_host {
+        format!("socks5://{rest}")
+    } else {
+        format!(
+            "socks5://{}@placeholder.invalid{}",
+            &rest[..authority_end],
+            &rest[authority_end..]
+        )
+    };
+    let u = url::Url::parse(&normalized).map_err(|_| "1024proxy URI 格式非法".to_string())?;
+    record_unsupported_queries(u.query().unwrap_or(""), &["detour"], unsupported_queries);
+
+    let username = percent_decode(u.username());
+    if username.is_empty() {
+        return Err("1024proxy URI 缺少用户名（格式：proxy1024://user:pass[@host:port]）".into());
+    }
+    let password = u
+        .password()
+        .map(percent_decode)
+        .filter(|p| !p.is_empty())
+        .ok_or_else(|| {
+            "1024proxy URI 缺少密码（格式：proxy1024://user:pass[@host:port]）".to_string()
+        })?;
+
+    let server = if has_host {
+        let host = u
+            .host_str()
+            .map(|h| h.trim_start_matches('[').trim_end_matches(']'))
+            .filter(|h| !h.is_empty())
+            .ok_or_else(|| "1024proxy URI 缺少服务器地址".to_string())?;
+        Some(host.to_string())
+    } else {
+        None
+    };
+    let server_port = if has_host { u.port() } else { None };
+    let detour = match query_get(&u, "detour") {
+        Some(d) => {
+            let trimmed_d = d.trim();
+            if trimmed_d.is_empty() {
+                return Err("1024proxy URI 的 detour 参数不能为空".into());
+            }
+            Some(trimmed_d.to_string())
+        }
+        None => None,
+    };
+
+    Ok(Proxy1024Credentials {
+        username,
+        password,
+        server,
+        server_port,
+        detour,
+    })
+}
+
 /// 入口分发：按 scheme 分派到具体解析器。
 pub fn parse_node_uri(
     uri: &str,
@@ -982,5 +1069,38 @@ mod tests {
         let cfg = json!({ "outbounds": [hy2, anytls] });
         crate::kernel::kernel_check(&cfg)
             .expect("生成的 hysteria2 / anytls 出站必须通过 sing-box check");
+    }
+
+    #[test]
+    fn proxy1024_uri_parses_minimal_and_full_forms() {
+        let mut unsupported = BTreeMap::new();
+        let minimal = parse_1024proxy_uri("proxy1024://acct:p%40ss", &mut unsupported)
+            .expect("最简 proxy1024 URI 解析失败");
+        assert!(unsupported.is_empty());
+        assert_eq!(minimal.username, "acct");
+        assert_eq!(minimal.password, "p@ss");
+        assert_eq!(minimal.server, None);
+        assert_eq!(minimal.server_port, None);
+        assert_eq!(minimal.detour, None);
+
+        let full = parse_1024proxy_uri(
+            "1024proxy://acct:secret@us.1024proxy.io:3000?detour=1024proxy#1024",
+            &mut unsupported,
+        )
+        .expect("完整 1024proxy URI 解析失败");
+        assert_eq!(full.username, "acct");
+        assert_eq!(full.password, "secret");
+        assert_eq!(full.server.as_deref(), Some("us.1024proxy.io"));
+        assert_eq!(full.server_port, Some(3000));
+        assert_eq!(full.detour.as_deref(), Some("1024proxy"));
+
+        let err_pw = parse_1024proxy_uri("proxy1024://acct@us.1024proxy.io:3000", &mut unsupported)
+            .expect_err("缺密码应报错");
+        assert!(err_pw.contains("密码"), "实际: {err_pw}");
+
+        let err_user = parse_1024proxy_uri("proxy1024://:secret", &mut unsupported)
+            .expect_err("缺用户名应报错");
+        assert!(err_user.contains("用户名"), "实际: {err_user}");
+        assert!(!err_user.contains("secret"), "错误消息不得回显密码");
     }
 }
