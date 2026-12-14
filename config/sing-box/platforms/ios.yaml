@@ -1,14 +1,12 @@
-# ios.yaml — 仅声明 iOS 相对 settings.yaml 的平台差异（内嵌 Tailscale 与 SideStore 回环，ADR-0010 / 0016）。
+# ios.yaml — 仅声明 iOS 相对 settings.yaml 的平台差异（内嵌 Tailscale，ADR-0010）。
 
 inbounds:
   - type: tun
     tag: tun-in
-    # 只配 IPv4：SideStore 的 minimuxer 会丢弃带 IPv6 的 utun（#167 / ADR-0016）
     address: [198.51.100.1/30]
     auto_route: true
     dns_mode: hijack
-    loopback_address: ["10.7.0.1"]
-    route_address: [0.0.0.0/0, 10.7.0.1/32]
+    route_address: [0.0.0.0/0]
     route_exclude_address:
       - 224.0.0.0/4
       - 255.255.255.255/32
