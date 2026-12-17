@@ -58,7 +58,8 @@
       {
         "domain_suffix": [
           "ooooo.space",
-          "yoooo.xyz"
+          "yoooo.xyz",
+          "stun.chat.bilibili.com"
         ],
         "server": "dns-lan",
         "disable_optimistic_cache": true

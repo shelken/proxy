@@ -171,6 +171,7 @@ dns:
   real_ip:
     - ooooo.space
     - yoooo.xyz
+    - stun.chat.bilibili.com
 
   servers:
     - type: https
