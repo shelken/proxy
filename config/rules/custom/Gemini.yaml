@@ -21,6 +21,8 @@ rules:
       - antigravity.google
       - antigravity-unleash.goog
       - stitch.withgoogle.com
+      - geminiweb-pa.clients6.google.com
+      - gemini.gstatic.com
   - domain:
       - ai.google.dev
       - alkalicore-pa.clients6.google.com
