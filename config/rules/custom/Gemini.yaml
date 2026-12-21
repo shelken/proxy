@@ -21,8 +21,8 @@ rules:
       - antigravity.google
       - antigravity-unleash.goog
       - stitch.withgoogle.com
-      - geminiweb-pa.clients6.google.com
       - gemini.gstatic.com
+      - aicode.googleapis.com
   - domain:
       - ai.google.dev
       - alkalicore-pa.clients6.google.com
@@ -35,6 +35,8 @@ rules:
       - antigravity.googleapis.com
   - domain_keyword:
       - cloudcode-pa
+      - signaler-pa
+      - geminiweb-pa
 
   # 由 cloudcode-pa 覆盖；移除关键词时可恢复。
   # - domain_suffix:
