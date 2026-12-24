@@ -15,6 +15,12 @@
         "tag": "dns-lan"
       },
       {
+        "type": "udp",
+        "tag": "dns-home",
+        "detour": "ts-ep",
+        "server": "192.168.6.1"
+      },
+      {
         "type": "https",
         "tag": "dns-direct-cn",
         "server": "223.5.5.5",
@@ -50,14 +56,9 @@
         "disable_optimistic_cache": true
       },
       {
-        "query_type": "A",
-        "domain_suffix": ".int.ooooo.space",
-        "action": "predefined",
-        "answer": "*.\t3600\tIN\tA\t192.168.69.46"
-      },
-      {
         "domain_suffix": "int.ooooo.space",
-        "action": "predefined"
+        "server": "dns-home",
+        "disable_optimistic_cache": true
       },
       {
         "rule_set": [

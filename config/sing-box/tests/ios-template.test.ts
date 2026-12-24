@@ -103,6 +103,34 @@ describe("template-ios.json 结构契约（ADR-0010）", () => {
     expect(dnsRules[0].action).toBe("reject");
   });
 
+  test("内部域经 ts-ep 走路由器 dns-home（192.168.6.1），不硬编码泛解析 IP", () => {
+    const dnsHome = (ios.dns?.servers ?? []).find((s: any) => s.tag === "dns-home");
+    expect(dnsHome).toEqual({
+      type: "udp",
+      tag: "dns-home",
+      server: "192.168.6.1",
+      detour: "ts-ep",
+    });
+
+    const dnsRules = ios.dns.rules as Array<Record<string, any>>;
+    const intIndex = dnsRules.findIndex((r) =>
+      asArray(r.domain_suffix).includes("int.ooooo.space"),
+    );
+    expect(intIndex).toBeGreaterThan(0);
+    expect(dnsRules[intIndex].server).toBe("dns-home");
+    expect(dnsRules[intIndex].disable_optimistic_cache).toBe(true);
+
+    const fakeipIndex = dnsRules.findIndex((r) => r.server === "dns-fakeip");
+    expect(intIndex).toBeLessThan(fakeipIndex);
+
+    const hijackRule = dnsRules.find(
+      (r) =>
+        r.action === "predefined" &&
+        asArray(r.answer).join(" ").includes("192.168.69.46"),
+    );
+    expect(hijackRule).toBeUndefined();
+  });
+
   test("Mac 底模不含 Tailscale endpoint 且保留私网排除", () => {
     expect(mac.endpoints).toBeUndefined();
     const tun = mac.inbounds.find((i) => i.type === "tun");
