@@ -169,7 +169,7 @@ async function eventuallyQuery(name, timeoutMs) {
   throw new Error(`未在 ${timeoutMs}ms 内恢复 DNS 查询: ${name}`);
 }
 
-test("真实内核保留HTTPS记录、代理DNS兜底、空应答与FakeIP跨重启映射", () => withDNS(async f => {
+test("真实内核保留HTTPS记录、代理DNS兜底、内网域直走路由器UDP与FakeIP跨重启映射", () => withDNS(async f => {
   let core = await f.startCore();
   const https = await query("public.test", 65);
   expect(https.readUInt16BE(2) & 15).toBe(0);
@@ -177,10 +177,9 @@ test("真实内核保留HTTPS记录、代理DNS兜底、空应答与FakeIP跨重
   await query("public.test", 16);
   expect(f.queries()).toEqual({ doh: 2, udp: 0 });
   const before = f.queries();
-  const empty = await query("internal.int.ooooo.space", 16);
-  expect(empty.readUInt16BE(2) & 15).toBe(0);
-  expect(empty.readUInt16BE(6)).toBe(0);
-  expect(f.queries()).toEqual(before);
+  const internal = await query("internal.int.ooooo.space", 16);
+  expect(internal.readUInt16BE(2) & 15).toBe(0);
+  expect(f.queries()).toEqual({ doh: before.doh, udp: before.udp + 1 });
   const first = (await query("first.test", 1)).subarray(-4).toString("hex");
   await core.stop();
   core = await f.startCore();

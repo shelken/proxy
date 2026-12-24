@@ -151,32 +151,35 @@ describe("template.json structural verification", () => {
     expect(zoneIndex).toBeLessThan(fakeipIndex);
   });
 
-  test("内部域静态应答排在 FakeIP 之前，且零出站", () => {
+  test("内部域走路由器 dns-home（192.168.6.1），不硬编码泛解析 IP", () => {
+    const servers = template.dns?.servers ?? [];
+    const dnsHome = servers.find((s) => s.tag === "dns-home");
+    expect(dnsHome).toEqual({
+      type: "udp",
+      tag: "dns-home",
+      server: "192.168.6.1",
+    });
+
     const rules = template.dns?.rules ?? [];
-    // 通配只给 A 记录应答；AAAA/HTTPS 等其余类型答成空结果，不落 FakeIP
-    const wildcard = rules.find(
-      (r) => r.domain_suffix?.includes(".int.ooooo.space"),
+    const intRule = rules.find(
+      (r) => asArray(r.domain_suffix).includes("int.ooooo.space"),
     );
-    expect(wildcard).toBeDefined();
-    expect(asArray(wildcard.query_type)).toContain("A");
-    expect(wildcard.action).toBe("predefined");
-    expect(asArray(wildcard.answer).join(" ")).toContain("192.168.69.46");
+    expect(intRule).toBeDefined();
+    expect(intRule.server).toBe("dns-home");
+    expect(intRule.disable_optimistic_cache).toBe(true);
 
-    // 不带点：同时兜住根名与子域的非 A 查询
-    const emptyRule = rules.find(
+    // 不得再把 *.int.ooooo.space 硬写成 192.168.69.46，避免误劫持 rustfs 等 bootstrapNames
+    const hijackRule = rules.find(
       (r) =>
-        r.domain_suffix?.includes("int.ooooo.space") && !r.query_type,
+        r.action === "predefined" &&
+        asArray(r.answer).join(" ").includes("192.168.69.46"),
     );
-    expect(emptyRule).toBeDefined();
-    expect(emptyRule.action).toBe("predefined");
-    expect(emptyRule).not.toBe(wildcard);
+    expect(hijackRule).toBeUndefined();
 
-    // first match wins：两条都必须排在 FakeIP 之前，否则内部名拿到假 IP
+    const directIndex = rules.findIndex((r) => r.clash_mode === "direct");
     const fakeipIndex = rules.findIndex((r) => r.server === "dns-fakeip");
-    expect(fakeipIndex).toBeGreaterThan(-1);
-    for (const r of [wildcard, emptyRule]) {
-      expect(rules.indexOf(r)).toBeLessThan(fakeipIndex);
-    }
+    expect(rules.indexOf(intRule)).toBeLessThan(directIndex);
+    expect(rules.indexOf(intRule)).toBeLessThan(fakeipIndex);
   });
 
   test("拨号解析：公网直连走阿里 DoH，内网名跟系统 DNS", () => {
