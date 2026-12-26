@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { loadSettings, RULES_URL } from "../../../scripts/settings.ts";
 import { SING_BOX } from "./lib/sandbox.ts";
 import { runSingBoxCheck } from "./lib/stub-placeholders.ts";
 import {
@@ -17,16 +18,14 @@ import {
 const TEMPLATE_PATH = resolve(import.meta.dir, "../template.json");
 const template = JSON.parse(await Bun.file(TEMPLATE_PATH).text());
 const CONFIG_DIR = resolve(import.meta.dir, "..");
-/** 本仓库发布规则产物的前缀（与 scripts/build-config.ts 的 RULES_URL 一致）。 */
-const PUBLISH_PREFIX = "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox";
+const PUBLISH_PREFIX = RULES_URL;
+const loadedSettings = loadSettings(join(CONFIG_DIR, "settings.yaml"));
 const settings = Bun.YAML.parse(readFileSync(join(CONFIG_DIR, "settings.yaml"), "utf8")) as {
   groups: Record<string, { options: string[]; default?: string }>;
-  rules: Array<{ name?: string; source?: string; to?: string }>;
+  rules: Array<{ name?: string; source?: string | string[]; to?: string }>;
   proxy1024?: { attach_groups?: string[]; profiles?: Array<{ region: string; modes?: string[]; tag?: string }> };
 };
-const ruleSetEntries = settings.rules.filter(
-  (r): r is { name: string; source: string; to: string } => Boolean(r.name && r.source),
-);
+const ruleSetEntries = loadedSettings.rules;
 const proxy1024Tags = (settings.proxy1024?.profiles ?? []).flatMap((p) => {
   const modes = p.modes ?? ["random"];
   return modes.map((m) => p.tag ?? (m === "sticky" ? `1024-${p.region.toLowerCase()}-sticky` : `1024-${p.region.toLowerCase()}`));
@@ -381,23 +380,44 @@ describe("settings.yaml → template.json 生成契约", () => {
     }
   });
 
-  test("声明的 URL：外部 .srs 原样，其余指向发布前缀且文件名已归一化", () => {
-    const external = new Map(
-      ruleSetEntries.filter((r) => /^https?:\/\//.test(r.source)).map((r) => [r.name, r.source]),
-    );
-    for (const rs of template.route.rule_set as Array<{ tag: string; url: string }>) {
-      const url = new URL(rs.url);
-      expect(["http:", "https:"]).toContain(url.protocol);
-      expect(url.pathname.endsWith(".srs")).toBe(true);
-      if (external.has(rs.tag)) {
-        expect(rs.url).toBe(external.get(rs.tag));
+  test("声明的规则集：本地 YAML 内联进底模，上游与外部 .srs 走 remote 且 URL 合法", () => {
+    const byName = new Map(ruleSetEntries.map((r) => [r.name, r]));
+    const remoteSets: Array<{ tag: string; url: string }> = [];
+    for (const rs of template.route.rule_set as Array<{
+      tag: string;
+      type: string;
+      url?: string;
+      rules?: unknown[];
+    }>) {
+      const baseName = byName.has(rs.tag) ? rs.tag : rs.tag.replace(/-dns$/, "");
+      const def = byName.get(baseName);
+      expect(def).toBeDefined();
+
+      if (def!.kind === "local") {
+        // sing-box merge 规范化时会省略默认值 type: "inline"
+        expect(rs.type ?? "inline").toBe("inline");
+        expect(rs.url).toBeUndefined();
+        expect(Array.isArray(rs.rules) && rs.rules.length > 0).toBe(true);
         continue;
       }
-      expect(rs.url.startsWith(`${PUBLISH_PREFIX}/`)).toBe(true);
+
+      expect(rs.type).toBe("remote");
+      expect(typeof rs.url).toBe("string");
+      remoteSets.push({ tag: rs.tag, url: rs.url! });
+      const url = new URL(rs.url!);
+      expect(["http:", "https:"]).toContain(url.protocol);
+      expect(url.pathname.endsWith(".srs")).toBe(true);
+      if (def!.kind === "url") {
+        expect(rs.url).toBe(def!.source);
+        continue;
+      }
+      expect(rs.url!.startsWith(`${PUBLISH_PREFIX}/`)).toBe(true);
       // 产物名必须已归一化（无空白/路径分隔），不能是原始 tag 直接拼文件名
-      const file = decodeURIComponent(new URL(rs.url).pathname).split("/").pop() ?? "";
+      const file = decodeURIComponent(url.pathname).split("/").pop() ?? "";
       expect(file).toMatch(/^[\p{L}\p{N}._-]+\.srs$/u);
     }
+    const expectedRemoteBase = ruleSetEntries.filter((r) => r.kind !== "local").length;
+    expect(remoteSets.length).toBeGreaterThanOrEqual(expectedRemoteBase);
   });
 
   test("每个分组都生成出站，候选与默认值与 settings 一致（含附加在末尾的 1024 节点）", () => {

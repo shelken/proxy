@@ -13,8 +13,12 @@ import {
   emitSingbox,
   emitSingboxDns,
   externalUrls,
+  mergeClashPayloads,
+  mergePlainLists,
+  mergeSingboxRuleSetJsons,
   orphanCustomLists,
   parseYamlAst,
+  singboxInlineRules,
   type RuleAST,
   type SingBoxRule,
 } from "./rules-compile.ts";
@@ -337,5 +341,45 @@ describe("真实 custom 文件端到端", () => {
       assertNoImplicitAndRules(JSON.parse(emitSingbox(ast)));
       assertNoImplicitAndRules(JSON.parse(emitSingboxDns(ast)));
     }
+  });
+});
+
+describe("内联规则发射与多源聚合合并", () => {
+  test("singboxInlineRules 支持完整规则与 dnsOnly 过滤", () => {
+    const yaml = "rules:\n  - domain_suffix: [a.test]\n  - ip_cidr: ['192.0.2.0/24,no-resolve']\n";
+    expect(singboxInlineRules(yaml, false)).toEqual([
+      { domain_suffix: ["a.test"] },
+      { ip_cidr: ["192.0.2.0/24"] },
+    ]);
+    expect(singboxInlineRules(yaml, true)).toEqual([{ domain_suffix: ["a.test"] }]);
+  });
+
+  test("mergeSingboxRuleSetJsons 取最高版本并顺次拼接 rules", () => {
+    const merged = JSON.parse(
+      mergeSingboxRuleSetJsons([
+        { version: 2, rules: [{ domain_suffix: ["a.test"] }] },
+        { version: 3, rules: [{ domain_suffix: ["b.test"] }] },
+      ]),
+    );
+    expect(merged).toEqual({
+      version: 3,
+      rules: [{ domain_suffix: ["a.test"] }, { domain_suffix: ["b.test"] }],
+    });
+  });
+
+  test("mergeClashPayloads 与 mergePlainLists 跨源去重保序", () => {
+    const clash = mergeClashPayloads([
+      "payload:\n  - 'DOMAIN-SUFFIX,a.test'\n  - 'DOMAIN-SUFFIX,b.test'\n",
+      "payload:\n  - 'DOMAIN-SUFFIX,b.test'\n  - 'DOMAIN-SUFFIX,c.test'\n",
+    ]);
+    expect(clash).toBe(
+      "payload:\n  - 'DOMAIN-SUFFIX,a.test'\n  - 'DOMAIN-SUFFIX,b.test'\n  - 'DOMAIN-SUFFIX,c.test'\n",
+    );
+
+    const plain = mergePlainLists([
+      "# comment\nDOMAIN-SUFFIX,a.test\n\nDOMAIN-SUFFIX,b.test\n",
+      "DOMAIN-SUFFIX,b.test\nDOMAIN-SUFFIX,c.test\n",
+    ]);
+    expect(plain).toBe("DOMAIN-SUFFIX,a.test\nDOMAIN-SUFFIX,b.test\nDOMAIN-SUFFIX,c.test\n");
   });
 });

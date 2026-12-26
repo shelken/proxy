@@ -786,31 +786,7 @@
         "outbound": "apple"
       },
       {
-        "rule_set": "Facebook",
-        "outbound": "proxy"
-      },
-      {
-        "rule_set": "Instagram",
-        "outbound": "proxy"
-      },
-      {
-        "rule_set": "Spotify",
-        "outbound": "proxy"
-      },
-      {
-        "rule_set": "Telegram",
-        "outbound": "proxy"
-      },
-      {
-        "rule_set": "TikTok",
-        "outbound": "proxy"
-      },
-      {
-        "rule_set": "Twitter",
-        "outbound": "proxy"
-      },
-      {
-        "rule_set": "YouTube",
+        "rule_set": "ProxyServices",
         "outbound": "proxy"
       },
       {
@@ -836,22 +812,232 @@
     ],
     "rule_set": [
       {
-        "type": "remote",
         "tag": "MyReject-dns",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/MyReject-dns.srs",
-        "update_interval": "24h0m0s"
+        "rules": [
+          {
+            "domain": "msmp.abchina.com.cn"
+          },
+          {
+            "domain_suffix": [
+              "loggw-ex.alipay.com",
+              "mum.alibabachengdun.com",
+              "dualstack-logs.amap.com",
+              "dataflow.biliapi.com",
+              "delegate.bluestacks.com",
+              "api.liquidlink.cn",
+              "tracking.miui.com",
+              "mumu.nie.netease.com",
+              "pingma.qq.com",
+              "sentry.io",
+              "statsigapi.net",
+              "spider-tracker.xiaohongshu.com",
+              "apm-native.xiaohongshu.com",
+              "unityads.unity3d.com",
+              "cdn.iads.unitychina.cn",
+              "iads.unity3d.com",
+              "estimatedeferbulk.com",
+              "upc.zztfly.com",
+              "immersivetranslate.com"
+            ]
+          },
+          {
+            "domain_keyword": [
+              "analytics-api",
+              "datadoghq",
+              "tmfmazu4"
+            ]
+          }
+        ]
       },
       {
-        "type": "remote",
         "tag": "OculusTelemetry-dns",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/OculusTelemetry-dns.srs",
-        "update_interval": "24h0m0s"
+        "rules": [
+          {
+            "domain": [
+              "graph.facebook.com",
+              "graph.oculus.com",
+              "graph.fbpigeon.com",
+              "b-graph.facebook.com",
+              "b-graph-fallback.facebook.com",
+              "graph-fallback.facebook.com",
+              "z-m-graph.facebook.com",
+              "graph.m-freeway.com",
+              "meta.graph.meta.com",
+              "realitylabs-graph.facebook.com",
+              "edge-mqtt.facebook.com",
+              "mqtt-mini.facebook.com",
+              "portal.fb.com",
+              "gateway.facebook.com",
+              "rupload.facebook.com",
+              "shortwave.facebook.com",
+              "ep1.facebook.com",
+              "ep2.facebook.com",
+              "ep6.facebook.com",
+              "ep7.facebook.com",
+              "ep8.facebook.com",
+              "ep9.facebook.com",
+              "beacons.gvt2.com",
+              "beacons.gcp.gvt2.com",
+              "beacons5.gvt2.com"
+            ]
+          },
+          {
+            "domain_suffix": [
+              "binoculus.com",
+              "buyoculus.com",
+              "ocul.us",
+              "oculus-china.com",
+              "oculus2014.com",
+              "oculus3d.com",
+              "oculusblog.com",
+              "oculusbrand.com",
+              "oculuscasino.net",
+              "oculusconnect.com",
+              "oculusdiving.com",
+              "oculusforbusiness.com",
+              "oculusrift.com",
+              "oculusvr.com",
+              "powersunitedvr.com"
+            ]
+          }
+        ]
       },
       {
-        "type": "remote",
         "tag": "Lan-dns",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/Lan-dns.srs",
-        "update_interval": "24h0m0s"
+        "rules": [
+          {
+            "domain": [
+              "asusrouter.com",
+              "instant.arubanetworks.com",
+              "local.adguard.org",
+              "oasisauth.h3c.com",
+              "router.asus.com",
+              "setmeup.arubanetworks.com",
+              "www.asusrouter.com"
+            ]
+          },
+          {
+            "domain_suffix": [
+              "1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.ip6.arpa",
+              "10.in-addr.arpa",
+              "100.100.in-addr.arpa",
+              "100.51.198.in-addr.arpa",
+              "101.100.in-addr.arpa",
+              "102.100.in-addr.arpa",
+              "103.100.in-addr.arpa",
+              "104.100.in-addr.arpa",
+              "105.100.in-addr.arpa",
+              "106.100.in-addr.arpa",
+              "107.100.in-addr.arpa",
+              "108.100.in-addr.arpa",
+              "109.100.in-addr.arpa",
+              "110.100.in-addr.arpa",
+              "111.100.in-addr.arpa",
+              "112.100.in-addr.arpa",
+              "113.0.203.in-addr.arpa",
+              "113.100.in-addr.arpa",
+              "114.100.in-addr.arpa",
+              "115.100.in-addr.arpa",
+              "116.100.in-addr.arpa",
+              "117.100.in-addr.arpa",
+              "118.100.in-addr.arpa",
+              "119.100.in-addr.arpa",
+              "120.100.in-addr.arpa",
+              "121.100.in-addr.arpa",
+              "122.100.in-addr.arpa",
+              "123.100.in-addr.arpa",
+              "124.100.in-addr.arpa",
+              "125.100.in-addr.arpa",
+              "126.100.in-addr.arpa",
+              "127.100.in-addr.arpa",
+              "127.in-addr.arpa",
+              "16.172.in-addr.arpa",
+              "168.192.in-addr.arpa",
+              "17.172.in-addr.arpa",
+              "18.172.in-addr.arpa",
+              "19.172.in-addr.arpa",
+              "2.0.192.in-addr.arpa",
+              "20.172.in-addr.arpa",
+              "21.172.in-addr.arpa",
+              "22.172.in-addr.arpa",
+              "23.172.in-addr.arpa",
+              "24.172.in-addr.arpa",
+              "25.172.in-addr.arpa",
+              "254.169.in-addr.arpa",
+              "255.255.255.255.in-addr.arpa",
+              "26.172.in-addr.arpa",
+              "27.172.in-addr.arpa",
+              "28.172.in-addr.arpa",
+              "29.172.in-addr.arpa",
+              "30.172.in-addr.arpa",
+              "31.172.in-addr.arpa",
+              "64.100.in-addr.arpa",
+              "65.100.in-addr.arpa",
+              "66.100.in-addr.arpa",
+              "67.100.in-addr.arpa",
+              "68.100.in-addr.arpa",
+              "69.100.in-addr.arpa",
+              "70.100.in-addr.arpa",
+              "71.100.in-addr.arpa",
+              "72.100.in-addr.arpa",
+              "73.100.in-addr.arpa",
+              "74.100.in-addr.arpa",
+              "75.100.in-addr.arpa",
+              "76.100.in-addr.arpa",
+              "77.100.in-addr.arpa",
+              "78.100.in-addr.arpa",
+              "79.100.in-addr.arpa",
+              "8.b.d.0.1.0.0.2.ip6.arpa",
+              "8.e.f.ip6.arpa",
+              "80.100.in-addr.arpa",
+              "81.100.in-addr.arpa",
+              "82.100.in-addr.arpa",
+              "83.100.in-addr.arpa",
+              "84.100.in-addr.arpa",
+              "85.100.in-addr.arpa",
+              "86.100.in-addr.arpa",
+              "87.100.in-addr.arpa",
+              "88.100.in-addr.arpa",
+              "89.100.in-addr.arpa",
+              "9.e.f.ip6.arpa",
+              "90.100.in-addr.arpa",
+              "91.100.in-addr.arpa",
+              "92.100.in-addr.arpa",
+              "93.100.in-addr.arpa",
+              "94.100.in-addr.arpa",
+              "95.100.in-addr.arpa",
+              "96.100.in-addr.arpa",
+              "97.100.in-addr.arpa",
+              "98.100.in-addr.arpa",
+              "99.100.in-addr.arpa",
+              "a.e.f.ip6.arpa",
+              "acl4.ssr",
+              "b.e.f.ip6.arpa",
+              "d.f.ip6.arpa",
+              "hiwifi.com",
+              "home.arpa",
+              "kis.v2.scr.kaspersky-labs.com",
+              "lan",
+              "leike.cc",
+              "local",
+              "localhost.ptlogin2.qq.com",
+              "localhost.sec.qq.com",
+              "my.router",
+              "p.to",
+              "peiluyou.com",
+              "phicomm.me",
+              "plex.direct",
+              "router.ctc",
+              "routerlogin.com",
+              "tendawifi.com",
+              "tplinkwifi.net",
+              "tplogin.cn",
+              "ts.net",
+              "wifi.cmcc",
+              "zte.home"
+            ]
+          }
+        ]
       },
       {
         "type": "remote",
@@ -860,124 +1046,919 @@
         "update_interval": "24h0m0s"
       },
       {
-        "type": "remote",
         "tag": "Hijacking",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/Hijacking.srs",
-        "update_interval": "24h0m0s"
+        "rules": [
+          {
+            "domain": "geo2.adobe.com"
+          },
+          {
+            "domain_suffix": [
+              "17gouwuba.com",
+              "186078.com",
+              "189key.com",
+              "189zj.cn",
+              "285680.com",
+              "3721zh.com",
+              "4009997658.com",
+              "4336wang.cn",
+              "51chumoping.com",
+              "51mld.cn",
+              "51mypc.cn",
+              "58mingri.cn",
+              "58mingtian.cn",
+              "5vl58stm.com",
+              "6d63d3.com",
+              "7gg.cc",
+              "91veg.com",
+              "9s6q.cn",
+              "abbyychina.com",
+              "adsame.com",
+              "akuai.top",
+              "alienskins.cn",
+              "anydeskchina.cn",
+              "atplay.cn",
+              "baiwanchuangyi.com",
+              "bartender.cc",
+              "beerto.cn",
+              "beilamusi.com",
+              "benshiw.net",
+              "betterzip.net",
+              "betterzipcn.com",
+              "beyondcompare.cc",
+              "bianxianmao.com",
+              "bingdianhuanyuan.cn",
+              "bkyhq.cn",
+              "bryonypie.com",
+              "chemdraw.com.cn",
+              "cishantao.com",
+              "cjmakeding.com",
+              "cjmkt.com",
+              "codesoftchina.com",
+              "coreldrawchina.com",
+              "crossoverchina.com",
+              "cszlks.com",
+              "cudaojia.com",
+              "dafapromo.com",
+              "daitdai.com",
+              "dongmansoft.com",
+              "dsaeerf.com",
+              "dugesheying.com",
+              "dv8c1t.cn",
+              "earmasterchina.cn",
+              "easyrecoverychina.com",
+              "echatu.com",
+              "ediuschina.com",
+              "erdoscs.com",
+              "fan-yong.com",
+              "feih.com.cn",
+              "fjlqqc.com",
+              "fkku194.com",
+              "flash.cn",
+              "flstudiochina.com",
+              "folxchina.cn",
+              "formysql.com",
+              "freedrive.cn",
+              "gclick.cn",
+              "goufanli100.com",
+              "goupaoerdai.com",
+              "gouwubang.com",
+              "gscxs.cn",
+              "guitarpro.cc",
+              "gzxnlk.com",
+              "haoshengtoys.com",
+              "hbssjd.cn",
+              "huishenghuiying.com.cn",
+              "hypeapp.cn",
+              "hypersnap.net",
+              "hyunke.com",
+              "ichaosheng.com",
+              "iconworkshop.cn",
+              "idmchina.net",
+              "imazingchina.com",
+              "imindmap.cc",
+              "ishop789.com",
+              "jdkic.com",
+              "jihehuaban.com.cn",
+              "jiubuhua.com",
+              "jsncke.com",
+              "junkucm.com",
+              "jwg365.cn",
+              "kawo77.com",
+              "keyshot.cc",
+              "kingdeecn.cn",
+              "kuaizip.com",
+              "kualianyingxiao.cn",
+              "kumihua.com",
+              "logoshejishi.com",
+              "ltheanine.cn",
+              "luping.net.cn",
+              "lvehaisen.com",
+              "mackeeper.com",
+              "maipinshangmao.com",
+              "mairuan.cn",
+              "mairuan.com",
+              "mairuan.com.cn",
+              "mairuan.net",
+              "mairuanwang.com",
+              "makeding.com",
+              "mathtype.cn",
+              "mindmanager.cc",
+              "mindmanager.cn",
+              "mindmapper.cc",
+              "minisplat.cn",
+              "mkitgfs.com",
+              "mlnbike.com",
+              "mobjump.com",
+              "mycleanmymac.com",
+              "nbkbgd.cn",
+              "newapi.com",
+              "nicelabel.cc",
+              "ntfsformac.cc",
+              "ntfsformac.cn",
+              "officesoftcn.com",
+              "overturechina.com",
+              "passwordrecovery.cn",
+              "pdfexpert.cc",
+              "photozoomchina.com",
+              "pinzhitmall.com",
+              "poppyta.com",
+              "qianchuanghr.com",
+              "qichexin.com",
+              "qinchugudao.com",
+              "quanliyouxi.cn",
+              "qutaobi.com",
+              "ry51w.cn",
+              "sg536.cn",
+              "shankejingling.com",
+              "sifubo.cn",
+              "sifuce.cn",
+              "sifuda.cn",
+              "sifufu.cn",
+              "sifuge.cn",
+              "sifugu.cn",
+              "sifuhe.cn",
+              "sifuhu.cn",
+              "sifuji.cn",
+              "sifuka.cn",
+              "smgru.net",
+              "taoggou.com",
+              "tcxshop.com",
+              "tjqonline.cn",
+              "topitme.com",
+              "tt114.net",
+              "tt3sm4.cn",
+              "tuia.cn",
+              "tuipenguin.com",
+              "tuitiger.com",
+              "ultraiso.net",
+              "urlaw.cn",
+              "urlet.cn",
+              "vegaschina.cn",
+              "websd8.com",
+              "wsgblw.com",
+              "wx16999.com",
+              "xchmai.com",
+              "xiaohuau.xyz",
+              "xitongqingli.com",
+              "xmindchina.net",
+              "xshellcn.com",
+              "ygyzx.cn",
+              "yihuifu.cn",
+              "yinmong.com",
+              "yitaopt.com",
+              "yjqiqi.com",
+              "yuanchengxiezuo.com",
+              "yukhj.com",
+              "zbrushcn.com",
+              "zhaozecheng.cn",
+              "zhenxinet.com",
+              "zhzzx.com",
+              "zlne800.com",
+              "zmlled.cn",
+              "zryydi.com",
+              "zunmi.cn",
+              "zzd6.com"
+            ]
+          },
+          {
+            "ip_cidr": [
+              "103.49.209.27/32",
+              "106.75.231.48/32",
+              "111.175.220.163/32",
+              "111.175.220.164/32",
+              "114.119.160.0/21",
+              "114.247.28.96/32",
+              "115.182.16.79/32",
+              "118.144.88.126/32",
+              "118.144.88.215/32",
+              "118.144.88.216/32",
+              "119.4.249.166/32",
+              "120.240.95.37/32",
+              "120.76.189.132/32",
+              "122.229.29.89/32",
+              "122.229.8.47/32",
+              "123.56.152.96/32",
+              "124.14.21.147/32",
+              "124.14.21.151/32",
+              "124.232.160.178/32",
+              "175.6.223.15/32",
+              "180.166.52.24/32",
+              "183.59.53.237/32",
+              "211.161.101.106/32",
+              "211.161.101.110/32",
+              "218.93.127.37/32",
+              "220.115.251.25/32",
+              "220.196.52.141/32",
+              "221.179.131.72/32",
+              "221.179.140.145/32",
+              "221.228.17.152/32",
+              "221.231.6.79/32",
+              "221.6.4.148/32",
+              "222.186.61.91/32",
+              "222.186.61.95/32",
+              "222.186.61.96/31",
+              "222.73.156.235/32",
+              "39.107.15.115/32",
+              "47.89.59.182/32",
+              "61.160.200.223/32",
+              "61.160.200.242/32",
+              "61.160.200.252/32",
+              "61.174.50.214/32"
+            ]
+          }
+        ]
       },
       {
-        "type": "remote",
         "tag": "MyReject",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/MyReject.srs",
-        "update_interval": "24h0m0s"
+        "rules": [
+          {
+            "domain": "msmp.abchina.com.cn"
+          },
+          {
+            "domain_suffix": [
+              "loggw-ex.alipay.com",
+              "mum.alibabachengdun.com",
+              "dualstack-logs.amap.com",
+              "dataflow.biliapi.com",
+              "delegate.bluestacks.com",
+              "api.liquidlink.cn",
+              "tracking.miui.com",
+              "mumu.nie.netease.com",
+              "pingma.qq.com",
+              "sentry.io",
+              "statsigapi.net",
+              "spider-tracker.xiaohongshu.com",
+              "apm-native.xiaohongshu.com",
+              "unityads.unity3d.com",
+              "cdn.iads.unitychina.cn",
+              "iads.unity3d.com",
+              "estimatedeferbulk.com",
+              "upc.zztfly.com",
+              "immersivetranslate.com"
+            ]
+          },
+          {
+            "domain_keyword": [
+              "analytics-api",
+              "datadoghq",
+              "tmfmazu4"
+            ]
+          }
+        ]
       },
       {
-        "type": "remote",
         "tag": "Privacy",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/Privacy.srs",
-        "update_interval": "24h0m0s"
+        "rules": [
+          {
+            "domain_keyword": [
+              "analytics.",
+              "app-analytics",
+              "app-log.",
+              "applog.",
+              "fzlm",
+              "ios-log.",
+              "ioslog.",
+              "pc-log.",
+              "pclog."
+            ]
+          },
+          {
+            "ip_cidr": [
+              "0.0.0.1/32",
+              "109.123.233.251/32",
+              "157.148.47.204/32",
+              "185.193.38.148/32",
+              "219.143.187.136/32",
+              "34.215.155.61/32",
+              "35.194.26.233/32",
+              "35.239.57.233/32",
+              "44.228.85.26/32",
+              "45.32.105.134/32",
+              "77.162.125.199/32"
+            ]
+          }
+        ]
       },
       {
-        "type": "remote",
         "tag": "OculusTelemetry",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/OculusTelemetry.srs",
-        "update_interval": "24h0m0s"
+        "rules": [
+          {
+            "domain": [
+              "graph.facebook.com",
+              "graph.oculus.com",
+              "graph.fbpigeon.com",
+              "b-graph.facebook.com",
+              "b-graph-fallback.facebook.com",
+              "graph-fallback.facebook.com",
+              "z-m-graph.facebook.com",
+              "graph.m-freeway.com",
+              "meta.graph.meta.com",
+              "realitylabs-graph.facebook.com",
+              "edge-mqtt.facebook.com",
+              "mqtt-mini.facebook.com",
+              "portal.fb.com",
+              "gateway.facebook.com",
+              "rupload.facebook.com",
+              "shortwave.facebook.com",
+              "ep1.facebook.com",
+              "ep2.facebook.com",
+              "ep6.facebook.com",
+              "ep7.facebook.com",
+              "ep8.facebook.com",
+              "ep9.facebook.com",
+              "beacons.gvt2.com",
+              "beacons.gcp.gvt2.com",
+              "beacons5.gvt2.com"
+            ]
+          },
+          {
+            "domain_suffix": [
+              "binoculus.com",
+              "buyoculus.com",
+              "ocul.us",
+              "oculus-china.com",
+              "oculus2014.com",
+              "oculus3d.com",
+              "oculusblog.com",
+              "oculusbrand.com",
+              "oculuscasino.net",
+              "oculusconnect.com",
+              "oculusdiving.com",
+              "oculusforbusiness.com",
+              "oculusrift.com",
+              "oculusvr.com",
+              "powersunitedvr.com"
+            ]
+          }
+        ]
       },
       {
-        "type": "remote",
         "tag": "Download",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/Download.srs",
-        "update_interval": "24h0m0s"
+        "rules": [
+          {
+            "domain_suffix": [
+              "mega.nz",
+              "mega.io",
+              "mega.co.nz"
+            ]
+          }
+        ]
       },
       {
-        "type": "remote",
         "tag": "MyDirect",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/MyDirect.srs",
-        "update_interval": "24h0m0s"
+        "rules": [
+          {
+            "domain": "🎈.com"
+          },
+          {
+            "domain_suffix": [
+              "kelee.one",
+              "q1w2d3.org",
+              "zajourney.com",
+              "za.group",
+              "hsbc.com.hk",
+              "hdslb.com",
+              "bochk.com",
+              "95516.com",
+              "store.epicgames.com",
+              "steamserver.net",
+              "hotmail.com",
+              "139.com",
+              "live.com",
+              "vault.azure.net",
+              "ooooo.space",
+              "yoooo.xyz",
+              "mirrorify.net",
+              "daocloud.io",
+              "gh-proxy.org",
+              "ghproxy.link",
+              "ghfast.top",
+              "plex.direct",
+              "plex.tv",
+              "netbird.io",
+              "ocsp.digicert.com",
+              "gitee.io",
+              "avbase.net",
+              "miaona.tv",
+              "meituan.net",
+              "cloudflare.182682.xyz",
+              "linuxdo.org",
+              "oracle.com",
+              "oraclecloud.com",
+              "oracleimg.com",
+              "customer-oci.com",
+              "ocir.io"
+            ]
+          },
+          {
+            "domain_keyword": [
+              "qwer-cn",
+              "icloud"
+            ]
+          },
+          {
+            "process_name": [
+              "tailscale",
+              "tailscaled",
+              "Tailscale",
+              "IPNExtension",
+              "io.tailscale.ipn.macsys.network-extension",
+              "zerotier-one",
+              "parsecd"
+            ]
+          },
+          {
+            "ip_cidr": [
+              "240e::/18",
+              "2409:8000::/20",
+              "2408:8000::/20"
+            ]
+          },
+          {
+            "port": 22
+          }
+        ]
       },
       {
-        "type": "remote",
         "tag": "MySelfhost",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/MySelfhost.srs",
-        "update_interval": "24h0m0s"
+        "rules": [
+          {
+            "domain": [
+              "imap.gmail.com",
+              "smtp.gmail.com"
+            ]
+          }
+        ]
       },
       {
-        "type": "remote",
         "tag": "MyProxy",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/MyProxy.srs",
-        "update_interval": "24h0m0s"
+        "rules": [
+          {
+            "domain_suffix": [
+              "poe.com",
+              "fastgpt.run",
+              "arc.net",
+              "arcboosts.com",
+              "byapps.net",
+              "bycsi.com",
+              "byd3c3.com",
+              "static.cloudflareinsights.com",
+              "metamask.io",
+              "moomoo.com",
+              "futunn.com",
+              "futufin.com",
+              "gstatic.com",
+              "gmail.com",
+              "seagm.com",
+              "pokemon-webapi.appspot.com",
+              "gift.pokemontcgpocket.com",
+              "parsec.app",
+              "redd.it",
+              "reddit.com",
+              "redditstatic.com",
+              "redditmedia.com",
+              "hk",
+              "todoist.com",
+              "raycast.com",
+              "wikimedia.org",
+              "wikipedia.org",
+              "nodeseek.com",
+              "imgur.com",
+              "api.revenuecat.com",
+              "discord.com",
+              "discord.gg",
+              "discordapp.com",
+              "hcaptcha.com",
+              "push.apple.com",
+              "v2ex.com",
+              "in.appcenter.ms",
+              "nvidia.com"
+            ]
+          },
+          {
+            "domain_keyword": [
+              "bybit",
+              "miaona",
+              "bybdc"
+            ]
+          },
+          {
+            "ip_cidr": [
+              "1.1.1.1/32",
+              "8.8.8.8/32",
+              "8.8.4.4/32"
+            ]
+          }
+        ]
       },
       {
-        "type": "remote",
         "tag": "Gemini",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/Gemini.srs",
-        "update_interval": "24h0m0s"
+        "rules": [
+          {
+            "domain": [
+              "ai.google.dev",
+              "alkalicore-pa.clients6.google.com",
+              "alkalimakersuite-pa.clients6.google.com",
+              "webchannel-alkalimakersuite-pa.clients6.google.com",
+              "cloudaicompanion.googleapis.com",
+              "notebooklm-pa.googleapis.com",
+              "notebooklm.googleapis.com",
+              "antigravity-pa.googleapis.com",
+              "antigravity.googleapis.com"
+            ]
+          },
+          {
+            "domain_suffix": [
+              "deepmind.com",
+              "deepmind.google",
+              "developerprofiles-pa.googleapis.com",
+              "geller-pa.googleapis.com",
+              "generativelanguage.googleapis.com",
+              "proactivebackend-pa.googleapis.com",
+              "robinfrontend-pa.googleapis.com",
+              "subscriptionsfirstparty-pa.googleapis.com",
+              "ai.studio",
+              "aistudio.google.com",
+              "bard.google.com",
+              "gemini.google.com",
+              "gemini.google",
+              "generativeai.google",
+              "makersuite.google.com",
+              "notebooklm.google",
+              "notebooklm.google.com",
+              "nanobanana.ai",
+              "antigravity.google",
+              "antigravity-unleash.goog",
+              "stitch.withgoogle.com",
+              "gemini.gstatic.com",
+              "aicode.googleapis.com"
+            ]
+          },
+          {
+            "domain_keyword": [
+              "cloudcode-pa",
+              "signaler-pa",
+              "geminiweb-pa"
+            ]
+          }
+        ]
       },
       {
-        "type": "remote",
         "tag": "OpenAI",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/OpenAI.srs",
-        "update_interval": "24h0m0s"
+        "rules": [
+          {
+            "domain_suffix": [
+              "ai.com",
+              "openai-api.arkoselabs.com",
+              "openai.com",
+              "oaistatic.com",
+              "oaiusercontent.com",
+              "chatgpt.com",
+              "livekit.cloud",
+              "sora.com",
+              "minimaxi.com",
+              "minimax.io",
+              "windsurf.com",
+              "groq.com",
+              "openrouter.ai",
+              "perplexity.ai",
+              "kimi.com",
+              "zed.dev",
+              "diabrowser.engineering",
+              "exa.ai",
+              "8-lives-cat.io"
+            ]
+          },
+          {
+            "domain_keyword": [
+              "hailuoai",
+              "stripe"
+            ]
+          }
+        ]
       },
       {
-        "type": "remote",
         "tag": "Anthropic",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/Anthropic.srs",
-        "update_interval": "24h0m0s"
+        "rules": [
+          {
+            "domain": [
+              "cdn.usefathom.com",
+              "servd-anthropic-website.b-cdn.net",
+              "anthropic.auth0.com",
+              "anthropic.com.cdn.cloudflare.net"
+            ]
+          },
+          {
+            "domain_suffix": [
+              "anthropic.com",
+              "clau.de",
+              "claude.ai",
+              "claude.com",
+              "claude.dev",
+              "claudemcpclient.com",
+              "claudemcpcontent.com",
+              "claudeusercontent.com",
+              "datadog.pool.ntp.org",
+              "sift.com"
+            ]
+          },
+          {
+            "domain_keyword": "siftscience"
+          },
+          {
+            "ip_cidr": [
+              "160.79.104.0/21",
+              "153.61.224.0/22",
+              "153.61.208.0/20",
+              "2607:6bc0::/32"
+            ]
+          }
+        ]
       },
       {
-        "type": "remote",
         "tag": "Apple-AI",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/Apple-AI.srs",
-        "update_interval": "24h0m0s"
+        "rules": [
+          {
+            "domain": [
+              "guzzoni.apple.com",
+              "apple-relay.cloudflare.com",
+              "apple-relay.fastly-edge.com",
+              "apple-relay.apple.com",
+              "apple-relay.mask.apple-dns.net",
+              "cp4.cloudflare.com",
+              "gspe1-ssl.ls.apple.com"
+            ]
+          },
+          {
+            "domain_suffix": "smoot.apple.com"
+          }
+        ]
       },
       {
-        "type": "remote",
         "tag": "opencode",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/opencode.srs",
-        "update_interval": "24h0m0s"
+        "rules": [
+          {
+            "domain_suffix": "opencode.ai"
+          }
+        ]
       },
       {
-        "type": "remote",
         "tag": "zai",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/zai.srs",
-        "update_interval": "24h0m0s"
+        "rules": [
+          {
+            "domain_suffix": [
+              "z.ai",
+              "zcode-ai.com",
+              "dimagent.cn"
+            ]
+          }
+        ]
       },
       {
-        "type": "remote",
         "tag": "grok",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/grok.srs",
-        "update_interval": "24h0m0s"
+        "rules": [
+          {
+            "domain": [
+              "cli-chat-proxy.grok.com",
+              "accounts.x.ai",
+              "api.x.ai"
+            ]
+          }
+        ]
       },
       {
-        "type": "remote",
         "tag": "dev",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/dev.srs",
-        "update_interval": "24h0m0s"
+        "rules": [
+          {
+            "domain_suffix": [
+              "brew.sh",
+              "iterm2.com",
+              "rockylinux.org",
+              "npmjs.org",
+              "nixos.org",
+              "determinate.systems",
+              "github.com",
+              "githubusercontent.com",
+              "githubassets.com",
+              "githubcopilot.com",
+              "docker.io",
+              "lscr.io",
+              "ghcr.io",
+              "gcr.io",
+              "quay.io",
+              "registry.k8s.io",
+              "hf.co"
+            ]
+          },
+          {
+            "domain_keyword": "huggingface"
+          }
+        ]
       },
       {
-        "type": "remote",
         "tag": "ptcg",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/ptcg.srs",
-        "update_interval": "24h0m0s"
+        "rules": [
+          {
+            "domain_suffix": [
+              "pokemontcgpocket.com",
+              "nintendo.com",
+              "nintendo.net",
+              "nintendo.co.jp",
+              "nintendoswitch.com",
+              "akamaized.net"
+            ]
+          },
+          {
+            "domain_keyword": "player-api-prod"
+          }
+        ]
       },
       {
-        "type": "remote",
         "tag": "Japan",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/Japan.srs",
-        "update_interval": "24h0m0s"
+        "rules": [
+          {
+            "domain_suffix": [
+              "dmm.com",
+              "p-smith.com",
+              "jp"
+            ]
+          }
+        ]
       },
       {
-        "type": "remote",
         "tag": "tr",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/tr.srs",
-        "update_interval": "24h0m0s"
+        "rules": [
+          {
+            "domain_suffix": "tr"
+          }
+        ]
       },
       {
-        "type": "remote",
         "tag": "Adult",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/Adult.srs",
-        "update_interval": "24h0m0s"
+        "rules": [
+          {
+            "domain": "s.dsqcjk.com"
+          },
+          {
+            "domain_suffix": [
+              "jdbstatic.com",
+              "jable.tv",
+              "hanime1.me",
+              "motv.app",
+              "tktube.com",
+              "fpo.xxx",
+              "hohoj.tv",
+              "7mmtv.sx",
+              "4hu.tv",
+              "5masterzzz.site",
+              "jvrlibrary.com",
+              "24av.net",
+              "avjoy.me",
+              "avking.xyz",
+              "jdforrepam.com",
+              "btyjscl.com",
+              "czssdgz.com",
+              "cmastd.com",
+              "avfever.net",
+              "vdownload.hembed.com",
+              "phncdn.com",
+              "phprcdn.com",
+              "mushroomtrack.com",
+              "cdn-centaurus.com",
+              "mxcontent.net",
+              "sacdnssedge.com",
+              "sp1111ce.cloudatacdn.com",
+              "saawsedge.com",
+              "squealfiles.com",
+              "wowstream.cloud",
+              "xvv1deos.com",
+              "dirtyship.com",
+              "dczssdgz.com",
+              "spankbang.com",
+              "sb-cd.com",
+              "4k2.com",
+              "magi.com",
+              "k2s.cc",
+              "astalavr.com",
+              "plab.site",
+              "fastpic.org",
+              "javdb.com",
+              "njav.tv",
+              "javlibrary.com",
+              "javbus.com",
+              "javplayer.me",
+              "javtrailers.com",
+              "ggjav.com"
+            ]
+          },
+          {
+            "domain_keyword": [
+              "porn",
+              "fc2",
+              "hentai",
+              "xvideo",
+              "missav",
+              "123av",
+              "goodav",
+              "surrit",
+              "skyearth",
+              "javmost",
+              "javdh"
+            ]
+          },
+          {
+            "type": "logical",
+            "mode": "and",
+            "rules": [
+              {
+                "type": "logical",
+                "mode": "or",
+                "rules": [
+                  {
+                    "domain_suffix": "online"
+                  },
+                  {
+                    "domain_suffix": "site"
+                  }
+                ]
+              },
+              {
+                "domain_keyword": "assets-"
+              }
+            ]
+          },
+          {
+            "type": "logical",
+            "mode": "and",
+            "rules": [
+              {
+                "domain_suffix": "store"
+              },
+              {
+                "type": "logical",
+                "mode": "or",
+                "rules": [
+                  {
+                    "domain_keyword": "trendcart"
+                  },
+                  {
+                    "domain_keyword": "freshvibe"
+                  },
+                  {
+                    "domain_keyword": "urbanhaze"
+                  },
+                  {
+                    "domain_keyword": "green-leaf"
+                  },
+                  {
+                    "domain_keyword": "red-stone"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "logical",
+            "mode": "and",
+            "rules": [
+              {
+                "domain_suffix": "space"
+              },
+              {
+                "type": "logical",
+                "mode": "or",
+                "rules": [
+                  {
+                    "domain_keyword": "radiantflow"
+                  },
+                  {
+                    "domain_keyword": "clear-water"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
       },
       {
         "type": "remote",
@@ -999,57 +1980,176 @@
       },
       {
         "type": "remote",
-        "tag": "Facebook",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/Facebook.srs",
+        "tag": "ProxyServices",
+        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/ProxyServices.srs",
         "update_interval": "24h0m0s"
       },
       {
-        "type": "remote",
-        "tag": "Instagram",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/Instagram.srs",
-        "update_interval": "24h0m0s"
-      },
-      {
-        "type": "remote",
-        "tag": "Spotify",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/Spotify.srs",
-        "update_interval": "24h0m0s"
-      },
-      {
-        "type": "remote",
-        "tag": "Telegram",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/Telegram.srs",
-        "update_interval": "24h0m0s"
-      },
-      {
-        "type": "remote",
-        "tag": "TikTok",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/TikTok.srs",
-        "update_interval": "24h0m0s"
-      },
-      {
-        "type": "remote",
-        "tag": "Twitter",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/Twitter.srs",
-        "update_interval": "24h0m0s"
-      },
-      {
-        "type": "remote",
-        "tag": "YouTube",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/YouTube.srs",
-        "update_interval": "24h0m0s"
-      },
-      {
-        "type": "remote",
         "tag": "Lan",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/Lan.srs",
-        "update_interval": "24h0m0s"
+        "rules": [
+          {
+            "domain": [
+              "asusrouter.com",
+              "instant.arubanetworks.com",
+              "local.adguard.org",
+              "oasisauth.h3c.com",
+              "router.asus.com",
+              "setmeup.arubanetworks.com",
+              "www.asusrouter.com"
+            ]
+          },
+          {
+            "domain_suffix": [
+              "1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.ip6.arpa",
+              "10.in-addr.arpa",
+              "100.100.in-addr.arpa",
+              "100.51.198.in-addr.arpa",
+              "101.100.in-addr.arpa",
+              "102.100.in-addr.arpa",
+              "103.100.in-addr.arpa",
+              "104.100.in-addr.arpa",
+              "105.100.in-addr.arpa",
+              "106.100.in-addr.arpa",
+              "107.100.in-addr.arpa",
+              "108.100.in-addr.arpa",
+              "109.100.in-addr.arpa",
+              "110.100.in-addr.arpa",
+              "111.100.in-addr.arpa",
+              "112.100.in-addr.arpa",
+              "113.0.203.in-addr.arpa",
+              "113.100.in-addr.arpa",
+              "114.100.in-addr.arpa",
+              "115.100.in-addr.arpa",
+              "116.100.in-addr.arpa",
+              "117.100.in-addr.arpa",
+              "118.100.in-addr.arpa",
+              "119.100.in-addr.arpa",
+              "120.100.in-addr.arpa",
+              "121.100.in-addr.arpa",
+              "122.100.in-addr.arpa",
+              "123.100.in-addr.arpa",
+              "124.100.in-addr.arpa",
+              "125.100.in-addr.arpa",
+              "126.100.in-addr.arpa",
+              "127.100.in-addr.arpa",
+              "127.in-addr.arpa",
+              "16.172.in-addr.arpa",
+              "168.192.in-addr.arpa",
+              "17.172.in-addr.arpa",
+              "18.172.in-addr.arpa",
+              "19.172.in-addr.arpa",
+              "2.0.192.in-addr.arpa",
+              "20.172.in-addr.arpa",
+              "21.172.in-addr.arpa",
+              "22.172.in-addr.arpa",
+              "23.172.in-addr.arpa",
+              "24.172.in-addr.arpa",
+              "25.172.in-addr.arpa",
+              "254.169.in-addr.arpa",
+              "255.255.255.255.in-addr.arpa",
+              "26.172.in-addr.arpa",
+              "27.172.in-addr.arpa",
+              "28.172.in-addr.arpa",
+              "29.172.in-addr.arpa",
+              "30.172.in-addr.arpa",
+              "31.172.in-addr.arpa",
+              "64.100.in-addr.arpa",
+              "65.100.in-addr.arpa",
+              "66.100.in-addr.arpa",
+              "67.100.in-addr.arpa",
+              "68.100.in-addr.arpa",
+              "69.100.in-addr.arpa",
+              "70.100.in-addr.arpa",
+              "71.100.in-addr.arpa",
+              "72.100.in-addr.arpa",
+              "73.100.in-addr.arpa",
+              "74.100.in-addr.arpa",
+              "75.100.in-addr.arpa",
+              "76.100.in-addr.arpa",
+              "77.100.in-addr.arpa",
+              "78.100.in-addr.arpa",
+              "79.100.in-addr.arpa",
+              "8.b.d.0.1.0.0.2.ip6.arpa",
+              "8.e.f.ip6.arpa",
+              "80.100.in-addr.arpa",
+              "81.100.in-addr.arpa",
+              "82.100.in-addr.arpa",
+              "83.100.in-addr.arpa",
+              "84.100.in-addr.arpa",
+              "85.100.in-addr.arpa",
+              "86.100.in-addr.arpa",
+              "87.100.in-addr.arpa",
+              "88.100.in-addr.arpa",
+              "89.100.in-addr.arpa",
+              "9.e.f.ip6.arpa",
+              "90.100.in-addr.arpa",
+              "91.100.in-addr.arpa",
+              "92.100.in-addr.arpa",
+              "93.100.in-addr.arpa",
+              "94.100.in-addr.arpa",
+              "95.100.in-addr.arpa",
+              "96.100.in-addr.arpa",
+              "97.100.in-addr.arpa",
+              "98.100.in-addr.arpa",
+              "99.100.in-addr.arpa",
+              "a.e.f.ip6.arpa",
+              "acl4.ssr",
+              "b.e.f.ip6.arpa",
+              "d.f.ip6.arpa",
+              "hiwifi.com",
+              "home.arpa",
+              "kis.v2.scr.kaspersky-labs.com",
+              "lan",
+              "leike.cc",
+              "local",
+              "localhost.ptlogin2.qq.com",
+              "localhost.sec.qq.com",
+              "my.router",
+              "p.to",
+              "peiluyou.com",
+              "phicomm.me",
+              "plex.direct",
+              "router.ctc",
+              "routerlogin.com",
+              "tendawifi.com",
+              "tplinkwifi.net",
+              "tplogin.cn",
+              "ts.net",
+              "wifi.cmcc",
+              "zte.home"
+            ]
+          },
+          {
+            "ip_cidr": [
+              "0.0.0.0/8",
+              "10.0.0.0/8",
+              "100.64.0.0/10",
+              "127.0.0.0/8",
+              "169.254.0.0/16",
+              "172.16.0.0/12",
+              "192.0.0.0/24",
+              "192.0.2.0/24",
+              "192.168.0.0/16",
+              "192.88.99.0/24",
+              "198.18.0.0/15",
+              "198.51.100.0/24",
+              "203.0.113.0/24",
+              "224.0.0.0/3",
+              "::/127",
+              "fc00::/7",
+              "fe80::/10",
+              "ff00::/8"
+            ]
+          }
+        ]
       },
       {
-        "type": "remote",
         "tag": "MyCatchAll",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/MyCatchAll.srs",
-        "update_interval": "24h0m0s"
+        "rules": [
+          {
+            "domain_suffix": "cn"
+          }
+        ]
       },
       {
         "type": "remote",
@@ -1058,10 +2158,15 @@
         "update_interval": "24h0m0s"
       },
       {
-        "type": "remote",
         "tag": "cftunnel",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/cftunnel.srs",
-        "update_interval": "24h0m0s"
+        "rules": [
+          {
+            "ip_cidr": [
+              "198.41.192.0/24",
+              "198.41.200.0/24"
+            ]
+          }
+        ]
       },
       {
         "type": "remote",

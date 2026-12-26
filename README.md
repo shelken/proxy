@@ -39,7 +39,7 @@ sbtools encode -s https://sub.example.com
 
 ### 自建：套用自己的规则与底模
 
-`config/sing-box/settings.yaml` 登记规则与分组，三份底模（`template.json` 等）由它生成，通过 `rule_set` 远程引用 `sing-box-rules` 分支上编译好的 `.srs`，按天自动更新
+`config/sing-box/settings.yaml` 登记规则与分组，三份底模（`template.json` 等）由它生成：本地自定义 YAML 直接内联进底模，上游 `geosite:`/`geoip:` 产物通过 `rule_set` 远程引用 `sing-box-rules` 分支上按天编译发布的 `.srs`
 自用场景直接套用即可，换自己的规则产物时才需改这些地址；增删域名改 `config/rules/custom/*.yaml`，新增规则在 `settings.yaml` 的 `rules` 追加一项后执行 `just template-build`，开发环境搭建与测试命令见[贡献](#贡献)
 
 ## 核心配置
@@ -56,7 +56,7 @@ rules:
   - { name: ChinaMax, source: geosite:cn, to: direct }
 ```
 
-`source` 为本地 YAML、`geosite:x`、`geoip:x` 或外部 `.srs` 的 URL，`to` 为去向或分组名；字段含义见该文件头注释
+`source` 为本地 YAML、`geosite:x`、`geoip:x`（支持同类型数组聚合为单份产物）或外部 `.srs` 的 URL，`to` 为去向或分组名；字段含义见该文件头注释
 自定义列表语法见 [config/rules/README.md](./config/rules/README.md)
 
 ## 核心策略组

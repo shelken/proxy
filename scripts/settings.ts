@@ -16,6 +16,8 @@ export type RuleKind = "local" | "geosite" | "geoip" | "url";
 export interface Rule {
   name: string;
   source: string;
+  /** 规范化后的来源列表：单来源含 1 项，多源聚合（同类型 geosite/geoip）含多项 */
+  sources: string[];
   to: string;
   kind: RuleKind;
   artifact: string;
@@ -354,7 +356,6 @@ export function loadSettings(path = join(CONFIG_DIR, "settings.yaml")): Settings
       const at = entry.name ? `规则 ${entry.name}` : `第 ${i + 1} 条规则`;
       if (typeof entry.name !== "string" || !entry.name) throw new Error(`settings.yaml: ${at} 缺少 name`);
       if (seen.has(entry.name)) throw new Error(`settings.yaml: 规则名重复: ${entry.name}`);
-      if (typeof entry.source !== "string" || !entry.source) throw new Error(`settings.yaml: ${at} 缺少 source`);
       if (typeof entry.to !== "string" || !entry.to) throw new Error(`settings.yaml: ${at} 缺少 to`);
       if (entry.action !== undefined) {
         throw new Error(`settings.yaml: ${at} 是规则集条目，请只写 to（不要同时写 action）`);
@@ -362,16 +363,50 @@ export function loadSettings(path = join(CONFIG_DIR, "settings.yaml")): Settings
       if (!dests.has(entry.to)) {
         throw new Error(`settings.yaml: ${at} 的去向 ${entry.to} 无效（可用: ${[...dests].join(", ")}）`);
       }
-      const kind = classify(entry.source, at);
-      const localPath =
-        kind === "local" ? (isAbsolute(entry.source) ? entry.source : resolve(dirname(path), entry.source)) : undefined;
-      if (localPath && !existsSync(localPath)) {
-        throw new Error(`settings.yaml: ${at} 的来源不存在: ${entry.source}`);
+
+      let sources: string[];
+      let kind: RuleKind;
+      let localPath: string | undefined;
+      if (typeof entry.source === "string") {
+        if (!entry.source) throw new Error(`settings.yaml: ${at} 缺少 source`);
+        sources = [entry.source];
+        kind = classify(entry.source, at);
+        localPath =
+          kind === "local" ? (isAbsolute(entry.source) ? entry.source : resolve(dirname(path), entry.source)) : undefined;
+        if (localPath && !existsSync(localPath)) {
+          throw new Error(`settings.yaml: ${at} 的来源不存在: ${entry.source}`);
+        }
+      } else if (Array.isArray(entry.source)) {
+        if (entry.source.length === 0) throw new Error(`settings.yaml: ${at} 的 source 数组不能为空`);
+        const uniq = new Set<string>();
+        const kinds = new Set<RuleKind>();
+        sources = [];
+        for (const item of entry.source) {
+          if (typeof item !== "string" || !item) {
+            throw new Error(`settings.yaml: ${at} 的 source 数组元素必须是非空字符串`);
+          }
+          if (uniq.has(item)) throw new Error(`settings.yaml: ${at} 的 source 含重复来源: ${item}`);
+          uniq.add(item);
+          const itemKind = classify(item, at);
+          if (itemKind !== "geosite" && itemKind !== "geoip") {
+            throw new Error(`settings.yaml: ${at} 的多源聚合仅支持 geosite:x 或 geoip:x，不支持: ${item}`);
+          }
+          kinds.add(itemKind);
+          sources.push(item);
+        }
+        if (kinds.size > 1) {
+          throw new Error(`settings.yaml: ${at} 的多源聚合不能混用 geosite 与 geoip`);
+        }
+        kind = [...kinds][0];
+      } else {
+        throw new Error(`settings.yaml: ${at} 缺少 source`);
       }
+
       seen.add(entry.name);
       rules.push({
         name: entry.name,
-        source: entry.source,
+        source: sources.length === 1 ? sources[0] : sources.join(", "),
+        sources,
         to: entry.to,
         kind,
         artifact: artifactName(entry.name),

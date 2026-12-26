@@ -10,8 +10,9 @@
  * 本地 YAML 与 geosite 产出伴生；geoip 是 IP 集合、外部 .srs 不可反编译，都不产。
  */
 
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import {
   artifactName,
@@ -270,6 +271,53 @@ export const emitSingbox = (ast: RuleAST): string => {
 export const emitSingboxDns = (ast: RuleAST): string =>
   `${JSON.stringify({ version: 3, rules: singboxRules(ast, DNS_FIELDS, true) }, null, 2)}\n`;
 
+/** 本地 YAML → sing-box 内联规则数组（供 build-config 嵌入底模，免远端拉取）。 */
+export function singboxInlineRules(yamlContent: string, dnsOnly = false): SingBoxRule[] {
+  const ast = parseYamlAst(yamlContent);
+  return singboxRules(ast, dnsOnly ? DNS_FIELDS : SINGBOX_FIELDS, dnsOnly);
+}
+
+/** 合并多份反编译后的 sing-box 规则集 JSON，保留最高版本号并顺次拼接 rules。 */
+export function mergeSingboxRuleSetJsons(
+  docs: Array<{ version?: number; rules?: SingBoxRule[] }>,
+): string {
+  const version = docs.reduce((max, d) => Math.max(max, d.version ?? 3), 3);
+  const rules = docs.flatMap((d) => (Array.isArray(d.rules) ? d.rules : []));
+  return `${JSON.stringify({ version, rules }, null, 2)}\n`;
+}
+
+/** 合并多份 mihomo classical payload YAML，按首次出现顺序去重。 */
+export function mergeClashPayloads(contents: string[]): string {
+  const seen = new Set<string>();
+  const items: string[] = [];
+  for (const content of contents) {
+    const parsed = Bun.YAML.parse(content) as { payload?: unknown } | null;
+    if (!Array.isArray(parsed?.payload)) continue;
+    for (const entry of parsed.payload) {
+      const line = String(entry).trim();
+      if (!line || seen.has(line)) continue;
+      seen.add(line);
+      items.push(line);
+    }
+  }
+  return items.length > 0 ? `payload:\n${items.map((item) => `  - '${item}'`).join("\n")}\n` : "payload: []\n";
+}
+
+/** 合并多份 Loon/Surge 纯文本规则列表，忽略空行与注释并按首次出现顺序去重。 */
+export function mergePlainLists(contents: string[]): string {
+  const seen = new Set<string>();
+  const lines: string[] = [];
+  for (const content of contents) {
+    for (const raw of content.split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line || line.startsWith("#") || seen.has(line)) continue;
+      seen.add(line);
+      lines.push(line);
+    }
+  }
+  return `${lines.join("\n")}\n`;
+}
+
 /** 逻辑树所有叶字段都属于 DNS 可判定字段（域名类）时为真。 */
 function dnsOnlyLogical(node: Record<string, unknown>): boolean {
   if (Array.isArray(node.rules)) return (node.rules as Record<string, unknown>[]).every(dnsOnlyLogical);
@@ -310,13 +358,60 @@ function compileSrs(binary: string[], sourcePath: string, outputPath: string): v
   if (proc.status !== 0) throw new Error(`sing-box 编译失败 ${sourcePath}: ${proc.stderr || proc.stdout}`);
 }
 
+function decompileSrs(binary: string[], inputPath: string, outputPath: string): void {
+  mkdirSync(dirname(outputPath), { recursive: true });
+  const proc = spawnSync(binary[0], [...binary.slice(1), "rule-set", "decompile", "-o", outputPath, inputPath], {
+    encoding: "utf8",
+  });
+  if (proc.status !== 0) throw new Error(`sing-box 反编译失败 ${inputPath}: ${proc.stderr || proc.stdout}`);
+}
+
 /** 单条规则产出全部客户端产物；outDir 可注入临时目录用于测试。 */
 export function buildOne(rule: Rule, binary: string[], outDir = GENERATED_DIR): Built[] {
   if (rule.kind === "url") return []; // 外部 .srs 由底模直接引用
   const name = rule.artifact;
   const results: Built[] = [];
+  const sources = rule.sources?.length ? rule.sources : [rule.source];
 
-  const mirrored = externalUrls(rule.source);
+  if (sources.length > 1) {
+    const tmp = mkdtempSync(join(tmpdir(), "rules-merge-"));
+    try {
+      const singDocs: Array<{ version?: number; rules?: SingBoxRule[] }> = [];
+      const clashParts: string[] = [];
+      const plainParts: string[] = [];
+      for (const [idx, src] of sources.entries()) {
+        const urls = externalUrls(src);
+        if (!urls) throw new Error(`规则 ${rule.name} 多源聚合含不支持来源: ${src}`);
+        const rawSrs = join(tmp, `${idx}.srs`);
+        const rawJson = join(tmp, `${idx}.json`);
+        write(rawSrs, fetchBytes(urls.singbox));
+        decompileSrs(binary, rawSrs, rawJson);
+        singDocs.push(JSON.parse(readFileSync(rawJson, "utf8")));
+        clashParts.push(fetchBytes(urls.clash).toString("utf8"));
+        plainParts.push(fetchBytes(urls.plain).toString("utf8"));
+      }
+      const singJsonPath = join(outDir, "singbox", `${name}.json`);
+      const singSrsPath = join(outDir, "singbox", `${name}.srs`);
+      write(singJsonPath, mergeSingboxRuleSetJsons(singDocs));
+      compileSrs(binary, singJsonPath, singSrsPath);
+      results.push({ client: "singbox", path: singSrsPath, total: singDocs.length });
+      if (rule.companion) {
+        copyFileSync(singJsonPath, join(outDir, "singbox", `${name}-dns.json`));
+        copyFileSync(singSrsPath, join(outDir, "singbox", `${name}-dns.srs`));
+      }
+      const clashPath = join(outDir, "clash", `${name}.yaml`);
+      write(clashPath, mergeClashPayloads(clashParts));
+      results.push({ client: "clash", path: clashPath, total: clashParts.length });
+      const plainPath = join(outDir, "plain", `${name}.list`);
+      write(plainPath, mergePlainLists(plainParts));
+      results.push({ client: "plain", path: plainPath, total: plainParts.length });
+      return results;
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+
+  const mirrored = externalUrls(sources[0]);
   if (mirrored) {
     for (const client of Object.keys(MIRROR_SUFFIXES) as Client[]) {
       const path = join(outDir, client, `${name}${MIRROR_SUFFIXES[client]}`);

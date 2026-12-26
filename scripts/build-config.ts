@@ -2,9 +2,11 @@
 // 三份底模装配：主配置 settings.yaml + 极薄平台差异 platforms/*.yaml → 官方 sing-box merge 写出 JSON。
 // 零 $include、零隐式认领：settings.yaml 里的 rules 顺序就是最终路由顺序。
 
+import { readFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { singboxInlineRules } from "./rules-compile.ts";
 import { loadSettings, RULES_URL, singBoxCommand, type Settings } from "./settings.ts";
 
 const CONFIG = join(import.meta.dir, "../config/sing-box");
@@ -40,6 +42,14 @@ const ruleSetBlock = (tag: string, url: string) => ({
   url,
   update_interval: "1d",
 });
+
+function inlineRuleSetBlock(tag: string, filePath: string, dnsOnly: boolean): Rec {
+  const rules = singboxInlineRules(readFileSync(filePath, "utf8"), dnsOnly);
+  if (rules.length === 0) {
+    throw new Error(`规则集 ${tag} 内联后为空（sing-box 启动会拒绝空的 inline rule_set）`);
+  }
+  return { type: "inline", tag, rules };
+}
 
 const isObject = (x: unknown): x is Rec => typeof x === "object" && x !== null && !Array.isArray(x);
 
@@ -195,8 +205,17 @@ export function assemble(settings: Settings, platform: PlatformDiff): Doc {
   });
 
   const ruleSet = [
-    ...[...companions].map((n) => ruleSetBlock(`${n}-dns`, rulesUrl(`${settings.byName.get(n)!.artifact}-dns`))),
-    ...settings.rules.map((r) => ruleSetBlock(r.name, r.kind === "url" ? r.source : rulesUrl(r.artifact))),
+    ...[...companions].map((n) => {
+      const r = settings.byName.get(n)!;
+      return r.kind === "local"
+        ? inlineRuleSetBlock(`${n}-dns`, r.path!, true)
+        : ruleSetBlock(`${n}-dns`, rulesUrl(`${r.artifact}-dns`));
+    }),
+    ...settings.rules.map((r) =>
+      r.kind === "local"
+        ? inlineRuleSetBlock(r.name, r.path!, false)
+        : ruleSetBlock(r.name, r.kind === "url" ? r.source : rulesUrl(r.artifact)),
+    ),
   ];
 
   const doc: Doc = {

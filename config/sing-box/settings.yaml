@@ -1,6 +1,6 @@
 # settings.yaml — sing-box 唯一主配置，按修改频率从上到下排布：
 #   1. rules   分流规则：从上到下就是最终执行顺序（所见即所得，无隐式插队）
-#              - 规则集：{ name, source, to }（支持本地 YAML / geosite:x / geoip:x / 远程 .srs）
+#              - 规则集：{ name, source, to }（本地 YAML 自动内联进底模；geosite:x / geoip:x 支持数组聚合为单份远程 .srs；也支持外部 .srs URL）
 #              - 内联规则：任意 sing-box 匹配字段 + to（或原生 action），改完即生效，无需建文件或等 CI
 #              - 放在 action: sniff 之前的规则天然跳过嗅探（如二跳代理 1024proxy.io）
 #   2. groups  客户端面板显示的策略组（默认 selector；地区组用 *urltest）
@@ -61,13 +61,16 @@ rules:
   - { name: PayPal, source: geosite:paypal, to: paypal }
   - { name: Apple, source: geosite:apple, to: apple }
 
-  - { name: Facebook, source: geosite:facebook, to: proxy }
-  - { name: Instagram, source: geosite:instagram, to: proxy }
-  - { name: Spotify, source: geosite:spotify, to: proxy }
-  - { name: Telegram, source: geosite:telegram, to: proxy }
-  - { name: TikTok, source: geosite:tiktok, to: proxy }
-  - { name: Twitter, source: geosite:twitter, to: proxy }
-  - { name: YouTube, source: geosite:youtube, to: proxy }
+  - name: ProxyServices
+    source:
+      - geosite:facebook
+      - geosite:instagram
+      - geosite:spotify
+      - geosite:telegram
+      - geosite:tiktok
+      - geosite:twitter
+      - geosite:youtube
+    to: proxy
 
   # --- 内网与国内兜底（宽泛后缀排在具体服务之后，ADR-0017） ---
   - { name: Lan, source: ../rules/custom/Lan.yaml, to: direct }
