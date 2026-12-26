@@ -8,7 +8,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 export const CONFIG_DIR = resolve(import.meta.dir, "../config/sing-box");
 export const CUSTOM_DIR = resolve(import.meta.dir, "../config/rules/custom");
 /** 本仓库发布规则产物的前缀；产物名由 artifactName 归一化。装配器与沙箱消费链共用。 */
-export const RULES_URL = "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox";
+export const RULES_URL = "https://cdn.jsdelivr.net/gh/shelken/proxy@sing-box-rules/singbox";
 
 type Rec = Record<string, any>;
 

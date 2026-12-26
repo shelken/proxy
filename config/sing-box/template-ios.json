@@ -1068,7 +1068,7 @@
       {
         "type": "remote",
         "tag": "Advertising",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/Advertising.srs",
+        "url": "https://cdn.jsdelivr.net/gh/shelken/proxy@sing-box-rules/singbox/Advertising.srs",
         "update_interval": "24h0m0s"
       },
       {
@@ -1989,25 +1989,25 @@
       {
         "type": "remote",
         "tag": "Microsoft",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/Microsoft.srs",
+        "url": "https://cdn.jsdelivr.net/gh/shelken/proxy@sing-box-rules/singbox/Microsoft.srs",
         "update_interval": "24h0m0s"
       },
       {
         "type": "remote",
         "tag": "PayPal",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/PayPal.srs",
+        "url": "https://cdn.jsdelivr.net/gh/shelken/proxy@sing-box-rules/singbox/PayPal.srs",
         "update_interval": "24h0m0s"
       },
       {
         "type": "remote",
         "tag": "Apple",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/Apple.srs",
+        "url": "https://cdn.jsdelivr.net/gh/shelken/proxy@sing-box-rules/singbox/Apple.srs",
         "update_interval": "24h0m0s"
       },
       {
         "type": "remote",
         "tag": "ProxyServices",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/ProxyServices.srs",
+        "url": "https://cdn.jsdelivr.net/gh/shelken/proxy@sing-box-rules/singbox/ProxyServices.srs",
         "update_interval": "24h0m0s"
       },
       {
@@ -2180,7 +2180,7 @@
       {
         "type": "remote",
         "tag": "ChinaMax",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/ChinaMax.srs",
+        "url": "https://cdn.jsdelivr.net/gh/shelken/proxy@sing-box-rules/singbox/ChinaMax.srs",
         "update_interval": "24h0m0s"
       },
       {
@@ -2197,7 +2197,7 @@
       {
         "type": "remote",
         "tag": "geoip-cn",
-        "url": "https://raw.githubusercontent.com/shelken/proxy/sing-box-rules/singbox/geoip-cn.srs",
+        "url": "https://cdn.jsdelivr.net/gh/shelken/proxy@sing-box-rules/singbox/geoip-cn.srs",
         "update_interval": "24h0m0s"
       }
     ],
