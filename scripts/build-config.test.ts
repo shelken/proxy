@@ -299,6 +299,44 @@ describe("名称与来源校验", () => {
     expect(bad(["geosite:facebook", "geosite:facebook"])).toThrow(/重复来源/);
     expect(bad(["geosite:facebook", "geoip:cn"])).toThrow(/不能混用/);
     expect(bad([localSource])).toThrow(/仅支持 geosite:x 或 geoip:x/);
+
+    const okLegacy = loadSettings(
+      tempSettings((d) => {
+        d.rules.push({
+          name: "BundleLegacy",
+          source: ["geosite:facebook", "geosite:youtube"],
+          legacy_names: ["LegacyFB", "LegacyYT"],
+          to: "proxy",
+        });
+      }),
+    );
+    expect(okLegacy.byName.get("BundleLegacy")!.legacyArtifacts).toEqual(["LegacyFB", "LegacyYT"]);
+
+    expect(() =>
+      loadSettings(
+        tempSettings((d) => {
+          d.rules.push({
+            name: "BadLegacyLen",
+            source: ["geosite:facebook", "geosite:youtube"],
+            legacy_names: ["OnlyOne"],
+            to: "proxy",
+          });
+        }),
+      ),
+    ).toThrow(/legacy_names 长度/);
+
+    expect(() =>
+      loadSettings(
+        tempSettings((d) => {
+          d.rules.push({
+            name: "BadLegacyClash",
+            source: ["geosite:facebook", "geosite:youtube"],
+            legacy_names: ["Facebook", "LegacyYT"],
+            to: "proxy",
+          });
+        }),
+      ),
+    ).toThrow(/兼容产物名冲突: Facebook/);
   });
 
   test("来源格式与规则校验在唯一入口报错", () => {

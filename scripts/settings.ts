@@ -18,6 +18,8 @@ export interface Rule {
   source: string;
   /** 规范化后的来源列表：单来源含 1 项，多源聚合（同类型 geosite/geoip）含多项 */
   sources: string[];
+  /** 过渡期保留的旧独立产物名（与 sources 一一对应），供未升级底模的旧客户端继续拉取 */
+  legacyArtifacts?: string[];
   to: string;
   kind: RuleKind;
   artifact: string;
@@ -402,11 +404,28 @@ export function loadSettings(path = join(CONFIG_DIR, "settings.yaml")): Settings
         throw new Error(`settings.yaml: ${at} 缺少 source`);
       }
 
+      let legacyArtifacts: string[] | undefined;
+      if (entry.legacy_names !== undefined) {
+        if (sources.length <= 1) {
+          throw new Error(`settings.yaml: ${at} 仅多源聚合规则支持 legacy_names`);
+        }
+        if (!Array.isArray(entry.legacy_names) || entry.legacy_names.length !== sources.length) {
+          throw new Error(`settings.yaml: ${at} 的 legacy_names 长度必须与 source 数组一致`);
+        }
+        legacyArtifacts = entry.legacy_names.map((item: unknown) => {
+          if (typeof item !== "string" || !item) {
+            throw new Error(`settings.yaml: ${at} 的 legacy_names 元素必须是非空字符串`);
+          }
+          return artifactName(item);
+        });
+      }
+
       seen.add(entry.name);
       rules.push({
         name: entry.name,
         source: sources.length === 1 ? sources[0] : sources.join(", "),
         sources,
+        ...(legacyArtifacts ? { legacyArtifacts } : {}),
         to: entry.to,
         kind,
         artifact: artifactName(entry.name),
@@ -475,5 +494,9 @@ function detectCollisions(rules: Rule[]) {
     if (rule.kind === "url") continue;
     claim(files, rule.artifact, rule.name, "产物名");
     if (rule.companion) claim(files, `${rule.artifact}-dns`, rule.name, "产物名");
+    for (const legacy of rule.legacyArtifacts ?? []) {
+      claim(files, legacy, rule.name, "兼容产物名");
+      if (rule.companion) claim(files, `${legacy}-dns`, rule.name, "兼容产物名");
+    }
   }
 }

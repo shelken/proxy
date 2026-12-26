@@ -70,6 +70,8 @@ rules:
       - geosite:tiktok
       - geosite:twitter
       - geosite:youtube
+    # 过渡期保留旧版内嵌底模引用的 7 份独立产物，客户端全部升级后删除即可退役
+    legacy_names: [Facebook, Instagram, Spotify, Telegram, TikTok, Twitter, YouTube]
     to: proxy
 
   # --- 内网与国内兜底（宽泛后缀排在具体服务之后，ADR-0017） ---

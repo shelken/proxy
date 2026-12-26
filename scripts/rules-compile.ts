@@ -384,11 +384,22 @@ export function buildOne(rule: Rule, binary: string[], outDir = GENERATED_DIR): 
         if (!urls) throw new Error(`规则 ${rule.name} 多源聚合含不支持来源: ${src}`);
         const rawSrs = join(tmp, `${idx}.srs`);
         const rawJson = join(tmp, `${idx}.json`);
-        write(rawSrs, fetchBytes(urls.singbox));
+        const srsBytes = fetchBytes(urls.singbox);
+        const clashBytes = fetchBytes(urls.clash);
+        const plainBytes = fetchBytes(urls.plain);
+        write(rawSrs, srsBytes);
         decompileSrs(binary, rawSrs, rawJson);
         singDocs.push(JSON.parse(readFileSync(rawJson, "utf8")));
-        clashParts.push(fetchBytes(urls.clash).toString("utf8"));
-        plainParts.push(fetchBytes(urls.plain).toString("utf8"));
+        clashParts.push(clashBytes.toString("utf8"));
+        plainParts.push(plainBytes.toString("utf8"));
+
+        const legacy = rule.legacyArtifacts?.[idx];
+        if (legacy) {
+          write(join(outDir, "singbox", `${legacy}.srs`), srsBytes);
+          if (rule.companion) write(join(outDir, "singbox", `${legacy}-dns.srs`), srsBytes);
+          write(join(outDir, "clash", `${legacy}.yaml`), clashBytes);
+          write(join(outDir, "plain", `${legacy}.list`), plainBytes);
+        }
       }
       const singJsonPath = join(outDir, "singbox", `${name}.json`);
       const singSrsPath = join(outDir, "singbox", `${name}.srs`);
