@@ -234,20 +234,109 @@ describe("名称与来源校验", () => {
     expect(() => loadSettings(file)).toThrow(/产物名冲突/);
   });
 
-  test("中文名：模板 URL 与编译产物文件名同源", () => {
+  test("中文名：本地规则内联且三端编译产物文件名归一化，远端 geosite URL 与产物名同源", () => {
     const settings = loadSettings(
       tempSettings((d) => {
-        d.rules.push({ name: "小米追踪", source: localSource, to: "proxy" });
+        d.rules.push(
+          { name: "小米追踪", source: localSource, to: "proxy" },
+          { name: "海外媒体", source: ["geosite:facebook", "geosite:youtube"], to: "proxy" },
+        );
       }),
     );
     const p = policy(settings);
-    expect(p.route.rule_set.find((r) => r.tag === "小米追踪")?.url.endsWith(`/${artifactName("小米追踪")}.srs`)).toBe(true);
+    const localRs = p.route.rule_set.find((r) => r.tag === "小米追踪");
+    expect(localRs?.type).toBe("inline");
+    expect(localRs?.url).toBeUndefined();
+    expect(Array.isArray(localRs?.rules) && localRs!.rules.length > 0).toBe(true);
+
+    const remoteRs = p.route.rule_set.find((r) => r.tag === "海外媒体");
+    expect(remoteRs?.type).toBe("remote");
+    expect(remoteRs?.url.endsWith(`/${artifactName("海外媒体")}.srs`)).toBe(true);
 
     const outDir = tempDir("generated-");
     const built = buildOne(settings.byName.get("小米追踪")!, singBoxCommand(), outDir);
     const srs = built.find((b) => b.client === "singbox")!;
     expect(srs.path).toBe(join(outDir, "singbox", `${artifactName("小米追踪")}.json`));
     expect(existsSync(srs.path.replace(/\.json$/, ".srs"))).toBe(true);
+  });
+
+  test("本地 YAML 与其 -dns 伴生内联进底模，空内联规则集构建期拒绝", () => {
+    const p = policy(defaults);
+    const myReject = p.route.rule_set.find((r) => r.tag === "MyReject");
+    const myRejectDns = p.route.rule_set.find((r) => r.tag === "MyReject-dns");
+    expect(myReject?.type).toBe("inline");
+    expect(myRejectDns?.type).toBe("inline");
+
+    const ipOnly = join(tempDir("ip-only-"), "ip.yaml");
+    writeFileSync(ipOnly, "rules:\n  - ip_cidr:\n      - 192.0.2.0/24\n");
+    const settingsWithEmptyDns = loadSettings(
+      tempSettings((d) => {
+        d.rules.push({ name: "IpOnly", source: ipOnly, to: "direct" });
+        d.dns.rules.unshift({ rule_set: ["IpOnly-dns"], action: "reject" });
+      }),
+    );
+    expect(() => policy(settingsWithEmptyDns)).toThrow(/内联后为空/);
+  });
+
+  test("多源聚合仅允许非空、无重复的同类型 geosite/geoip 数组", () => {
+    const ok = loadSettings(
+      tempSettings((d) => {
+        d.rules.push({ name: "Bundle", source: ["geosite:facebook", "geosite:youtube"], to: "proxy" });
+      }),
+    );
+    const bundle = ok.byName.get("Bundle")!;
+    expect(bundle.kind).toBe("geosite");
+    expect(bundle.sources).toEqual(["geosite:facebook", "geosite:youtube"]);
+    expect(bundle.companion).toBe(true);
+
+    const bad = (src: unknown) => () =>
+      loadSettings(
+        tempSettings((d) => {
+          d.rules.push({ name: "BadBundle", source: src, to: "proxy" });
+        }),
+      );
+    expect(bad([])).toThrow(/不能为空/);
+    expect(bad(["geosite:facebook", "geosite:facebook"])).toThrow(/重复来源/);
+    expect(bad(["geosite:facebook", "geoip:cn"])).toThrow(/不能混用/);
+    expect(bad([localSource])).toThrow(/仅支持 geosite:x 或 geoip:x/);
+
+    const okLegacy = loadSettings(
+      tempSettings((d) => {
+        d.rules.push({
+          name: "BundleLegacy",
+          source: ["geosite:facebook", "geosite:youtube"],
+          legacy_names: ["LegacyFB", "LegacyYT"],
+          to: "proxy",
+        });
+      }),
+    );
+    expect(okLegacy.byName.get("BundleLegacy")!.legacyArtifacts).toEqual(["LegacyFB", "LegacyYT"]);
+
+    expect(() =>
+      loadSettings(
+        tempSettings((d) => {
+          d.rules.push({
+            name: "BadLegacyLen",
+            source: ["geosite:facebook", "geosite:youtube"],
+            legacy_names: ["OnlyOne"],
+            to: "proxy",
+          });
+        }),
+      ),
+    ).toThrow(/legacy_names 长度/);
+
+    expect(() =>
+      loadSettings(
+        tempSettings((d) => {
+          d.rules.push({
+            name: "BadLegacyClash",
+            source: ["geosite:facebook", "geosite:youtube"],
+            legacy_names: ["Facebook", "LegacyYT"],
+            to: "proxy",
+          });
+        }),
+      ),
+    ).toThrow(/兼容产物名冲突: Facebook/);
   });
 
   test("来源格式与规则校验在唯一入口报错", () => {
@@ -324,7 +413,7 @@ describe("改 settings → 重建三端 → 完整门禁", () => {
         const r = await runAsync(["cp", "-R", join(repo, rel), join(root, rel)], repo, env);
         if (r.exitCode !== 0) throw new Error(`复制 ${rel} 失败`);
       }
-      for (const file of ["settings.ts", "build-config.ts"]) {
+      for (const file of ["settings.ts", "rules-compile.ts", "build-config.ts"]) {
         const r = await runAsync(["cp", join(repo, "scripts", file), join(root, "scripts", file)], repo, env);
         if (r.exitCode !== 0) throw new Error(`复制 ${file} 失败`);
       }

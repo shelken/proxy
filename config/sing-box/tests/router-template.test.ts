@@ -161,8 +161,12 @@ describe("DNS 归属契约：底模与 overlay 的分界", () => {
   test("底模不含静态内网应答与本网地址", () => {
     const text = JSON.stringify(router);
     expect(text).not.toContain("int.ooooo.space");
-    // 私网段只出现在 tun 的排除清单（局域网互访不进 sing-box 的守卫），不在 DNS 与路由定义里
-    expect(JSON.stringify({ dns: router.dns, route: router.route })).not.toContain(
+    // 本网地址不在 DNS 与路由规则里；内联规则集（Lan）仅允许通用 RFC1918 段 192.168.0.0/16
+    const { rule_set: ruleSets, ...routeWithoutRuleSet } = router.route;
+    expect(JSON.stringify({ dns: router.dns, route: routeWithoutRuleSet })).not.toContain(
+      "192.168.",
+    );
+    expect(JSON.stringify(ruleSets).replaceAll("192.168.0.0/16", "")).not.toContain(
       "192.168.",
     );
     expect(router.dns.servers.some((s: any) => s.tag === "dns-lan")).toBe(false);
