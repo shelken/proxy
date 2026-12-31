@@ -1,0 +1,13 @@
+#!name=Claude 设备检查拦截
+#!desc=拒绝 claude.ai 的 device_check_token 请求（Umber Finch / Glistening Summit 设备指纹检查接口），其余 claude.ai 流量不受影响。需要 Loon 开启 MITM 并信任证书，MITM 范围仅 claude.ai。Sift 域名拦截见 MyReject 规则集，不在本插件内。
+#!author=shelken
+#!system=iOS, iPadOS, macOS
+#!loon_version=3.2.3(749)
+#!homepage=https://github.com/shelken/proxy/blob/main/config/loon/plugins/claude-device-check/README.md
+#!tag=隐私
+
+[Rewrite]
+^https:\/\/claude\.ai\/api\/organizations\/[^\/]+\/device_check_token\/?(?:\?.*)?$ reject
+
+[MITM]
+hostname=claude.ai

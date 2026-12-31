@@ -20,6 +20,7 @@ rules:
       - upc.zztfly.com
       - sift.com
       - siftscience.com
+      - hexagon-cdn.com
       - immersivetranslate.com
   - domain:
       - msmp.abchina.com.cn
